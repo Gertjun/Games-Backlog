@@ -59,3 +59,7 @@ Besluiten die een volgende sessie moet kennen. Oude besluiten pas je niet aan; e
 ### D14 – UI/UX-richtlijnen voor de interface (20 nov 2026)
 - **Besluit:** `ui-ux-richtlijnen.md` uit de projectkennis geldt voor elk nieuw scherm, onderdeel of elke wijziging aan de interface, naast `html-best-practices.md`. `ARCHITECTUUR.md` en `CLAUDE.md` verwijzen ernaar. De app houdt zijn eigen namen voor de kleurvariabelen; de bestaande schermen worden later nagelopen (W20).
 - **Waarom:** Geert wil dat al zijn apps dezelfde, toegankelijke ontwerpregels volgen.
+
+### Historische notitie bij D13 – oude documentatiebranch (1 december 2026)
+- De historische branch `docs/verleden-heden-toekomst` bevatte op commit `5219b870246a34a807c8a24ac570cb862dcca0e5` een voorstel met nummer D12 om `docs/CLAUDE-INSTRUCTIES.md`, `docs/STARTPROMPT.md`, `tools/setup.mjs` en de README-instructies voor het maken van een nieuwe app te verwijderen. De reden was dat die bestanden bij het PWA-template horen, niet bij Games Backlog.
+- Dit besluit is inhoudelijk reeds opgenomen in D13 (W18). Het huidige D12 over de centrale PWA-Core blijft ongewijzigd; het oude nummer wordt niet opnieuw gebruikt. Geen herstel van verouderde documentatie of templatebestanden nodig.
