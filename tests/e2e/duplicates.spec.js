@@ -10,8 +10,11 @@ test('W13: waarschuwing annuleren of bewust aparte kaart toevoegen', async ({ pa
   await page.addInitScript(() => localStorage.setItem('games-backlog:bio-offer-dismissed', '1'));
   await page.goto('/');
   const setup = page.locator('#form-setup-new');
-  await setup.getByLabel('Wachtwoord', { exact: true }).fill('synthetisch-testwachtwoord-2026');
-  await setup.getByLabel('Herhaal wachtwoord', { exact: true }).fill('synthetisch-testwachtwoord-2026');
+  // Core voegt de Toon-knop en sterkte-indicator binnen het label toe.
+  // Passwordinputs hebben geen impliciete textboxrol: gebruik het unieke formulier-veld.
+  await expect(setup).toBeVisible();
+  await setup.locator('input[name="password"][type="password"]').fill('synthetisch-testwachtwoord-2026');
+  await setup.locator('input[name="confirm"][type="password"]').fill('synthetisch-testwachtwoord-2026');
   await setup.getByRole('button', { name: 'Kluis aanmaken', exact: true }).click();
   await expect(page.locator('#screen-app')).toBeVisible();
 
