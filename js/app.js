@@ -57,7 +57,8 @@ const NO_SERIES = 'Overig';
 
 // Filters, weergave en sortering. grouped: per serie, per platform, per
 // releasejaar, als één lijst of als boxart-muur; sort geldt binnen elke groep.
-const view = { q: '', status: '', section: '', group: '', platform: '', year: '', grouped: 'yes', sort: 'list' };
+const EMPTY_FILTERS = { q: '', status: '', section: '', group: '', platform: '', year: '' };
+const view = { ...EMPTY_FILTERS, grouped: 'yes', sort: 'list' };
 
 // Per apparaat onthouden (1.30.0): filters, weergave en sortering staan in de
 // localStorage van dit apparaat, buiten de kluis en dus niet versleuteld en
@@ -234,6 +235,9 @@ export const app = {
   },
 
   render(root, ctx) {
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const focusGame = active?.dataset.gameId;
+    const focusKind = active?.dataset.gameAction;
     const all = alive(ctx.data.games);
     infoById = new Map(alive(ctx.data.gameInfo).map((r) => [r.id, r]));
     relatedById = relatedIndex(all);
@@ -293,6 +297,7 @@ export const app = {
 
     dropStaleFilters(all);
     const refresh = () => {
+      reset.disabled = !Object.keys(EMPTY_FILTERS).some((key) => view[key]);
       savePrefs();
       renderChips(chipsEl, all, refresh);
       renderList(listEl, all, ctx);
@@ -304,6 +309,11 @@ export const app = {
       'aria-label': 'Zoeken', autocomplete: 'off', class: 'gb-search',
       onInput: (e) => { view.q = e.target.value; refresh(); },
     });
+
+    const reset = h('button', {
+      type: 'button', class: 'btn gb-filter-reset',
+      onClick: () => { Object.assign(view, EMPTY_FILTERS); search.value = ''; refresh(); search.focus(); },
+    }, 'Filters wissen');
 
     // De keuzes staan in groepen met een kop (Filter, Weergave, Sorteren).
     // In de zijbalk (iPad liggend, laptop) zie je de koppen en is de status
@@ -342,9 +352,10 @@ export const app = {
     // staan zoeken en filters in een zijbalk naast de lijst. De voortgang
     // staat op het scherm Analyse (js/analysis.js).
     root.replaceChildren(h('div', { class: 'gb-layout' },
-      h('aside', { class: 'gb-side', 'aria-label': 'Zoeken en filters' }, enrichLine(), pickBtn, search, controls),
+      h('aside', { class: 'gb-side', 'aria-label': 'Zoeken en filters' }, enrichLine(), pickBtn, search, controls, reset),
       listEl), addBtn);
     refresh();
+    if (focusGame && focusKind) focusGameAction(root, focusGame, focusKind);
     afterRender(root, ctx);
   },
 };
@@ -355,7 +366,7 @@ let go = () => {};
 
 /** Vanuit Analyse naar Overzicht, met alleen dit filter aan (zoeken leeg). */
 function showFiltered(filter) {
-  Object.assign(view, { q: '', status: '', section: '', group: '', platform: '', year: '' }, filter);
+  Object.assign(view, EMPTY_FILTERS, filter);
   go('overview');
 }
 
@@ -618,6 +629,14 @@ function groupByYear(filtered) {
   return [...groups].sort(([a], [b]) => num(a) - num(b)).map(([key, items]) => ({ key, label: key, items }));
 }
 
+// Gebruik het bestaande record-ID, niet de titel (meerdere kaarten kunnen
+// dezelfde titel hebben). Geen interpolatie van data in CSS-selectors.
+function focusGameAction(root, id, action) {
+  const match = [...root.querySelectorAll('button[data-game-id]')]
+    .find((button) => button.dataset.gameId === id && button.dataset.gameAction === action && button.getClientRects().length);
+  (match || root.querySelector('input.gb-search'))?.focus({ preventScroll: true });
+}
+
 function gameRow(g, ctx) {
   const st = STATUS[g.status] || STATUS.backlog;
   // Labels staan altijd op één regel, in volgorde van belang (zie .gb-meta in app.css):
@@ -639,14 +658,14 @@ function gameRow(g, ctx) {
   ];
   return h('li', { class: 'gb-game', dataset: { status: g.status } },
     h('button', {
-      class: 'gb-status', type: 'button',
+      class: 'gb-status', type: 'button', dataset: { gameId: g.id, gameAction: 'status' },
       'aria-label': `${g.title}: ${st.label}. Tik voor ${STATUS[NEXT[g.status] || 'playing'].label}`,
       onClick: () => cycleStatus(ctx, g),
     }, st.icon),
     h('button', {
-      class: 'gb-body', type: 'button',
+      class: 'gb-body', type: 'button', dataset: { gameId: g.id, gameAction: 'detail' },
       onPointerdown: () => prefetch(g, infoById.get(g.id)),
-      onClick: () => openDetail(ctx, g.id),
+      onClick: (e) => openDetail(ctx, g.id, { opener: e.currentTarget }),
     },
       h('span', { class: 'gb-title', title: g.title }, g.title),
       h('span', { class: 'gb-meta' }, meta)),
@@ -695,14 +714,17 @@ function scoreBadge(info, g) {
   }, String(sc.score));
 }
 
-async function cycleStatus(ctx, g) {
-  const status = NEXT[g.status] || 'playing';
+async function cycleStatus(ctx, g, { notify = true } = {}) {
+  let status;
   await ctx.update((d) => {
+    const current = findById(d.games, g.id);
+    if (!current) return;
+    status = NEXT[current.status] || 'playing';
     const changes = { status };
-    if (status === 'done' && !g.finished) changes.finished = today();
+    if (status === 'done' && !current.finished) changes.finished = today();
     updateById(d.games, g.id, changes);
   });
-  ctx.toast(`${g.title}: ${STATUS[status].label}`, status === 'done' ? 'ok' : 'info');
+  if (notify && status) ctx.toast(`${g.title}: ${STATUS[status].label}`, status === 'done' ? 'ok' : 'info');
 }
 
 /* ---------- Boxart ---------- */
@@ -749,9 +771,9 @@ function wallTile(g, ctx) {
     relatedById.has(g.id) ? `ook verschenen${others.length ? ` op ${others.join(', ')}` : ' in andere versies'}` : ''].filter(Boolean).join(', ');
   return h('li', { class: 'gb-wall-item', dataset: { status: g.status } },
     h('button', {
-      type: 'button', class: 'gb-wall-tile', title: g.title, 'aria-label': label,
+      type: 'button', class: 'gb-wall-tile', title: g.title, 'aria-label': label, dataset: { gameId: g.id, gameAction: 'detail' },
       onPointerdown: () => prefetch(g, info),
-      onClick: () => openDetail(ctx, g.id),
+      onClick: (e) => openDetail(ctx, g.id, { opener: e.currentTarget }),
     },
     coverArt(g, info?.found ? wallImage(info.image) : ''),
     g.status !== 'backlog' ? h('span', { class: 'gb-wall-status', 'aria-hidden': 'true' }, st.icon) : null,
@@ -1095,6 +1117,8 @@ const scoreLevel = (n) => (n >= 75 ? 'good' : n >= 50 ? 'mixed' : 'bad');
 
 function openDetail(ctx, id, opts = {}) {
   if (!findById(ctx.data.games, id)) return;
+  const opener = opts.opener || document.activeElement;
+  const returnScreen = ctx.screen;
   detail?.close();
 
   const ctrl = new AbortController();
@@ -1130,7 +1154,9 @@ function openDetail(ctx, id, opts = {}) {
     if (!g) { dlg.close(); return; }
     heroEl.classList.remove('no-image');
     heroEl.replaceChildren(...detailHero(g, s, img).filter(Boolean));
+    const statusFocused = bodyEl.contains(document.activeElement) && document.activeElement.matches('.gb-d-statusbtn');
     bodyEl.replaceChildren(...detailBody(g, s, { ctx, load, redraw: draw, openPicker, lookup }).filter(Boolean));
+    if (statusFocused) bodyEl.querySelector('.gb-d-statusbtn')?.focus({ preventScroll: true });
   };
 
   /** Laadt de game; met `pick` een zelf gekozen Wikipedia-pagina. */
@@ -1224,7 +1250,13 @@ function openDetail(ctx, id, opts = {}) {
   dlg.addEventListener('close', () => {
     ctrl.abort();
     dlg.remove();
-    if (detail?.dlg === dlg) detail = null;
+    if (detail?.dlg !== dlg) return;
+    detail = null;
+    const root = document.querySelector('#app-root');
+    // Geen focus naar een vergrendelde app, ander scherm of andere dialoog.
+    if (!root?.childElementCount || ctx.screen !== returnScreen || document.querySelector('dialog[open]')) return;
+    if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+    else if (returnScreen === 'overview') focusGameAction(root, id, 'detail');
   });
   detail = { dlg, refresh: draw, close: () => dlg.close() };
   document.body.append(dlg);
@@ -1321,13 +1353,7 @@ function progressCard(g, ctx) {
     h('button', {
       type: 'button', class: 'gb-d-statusbtn', dataset: { status: g.status },
       'aria-label': `Status: ${st.label}. Tik voor ${STATUS[next].label}`,
-      onClick: async () => {
-        await ctx.update((d) => {
-          const changes = { status: next };
-          if (next === 'done' && !g.finished) changes.finished = today();
-          updateById(d.games, g.id, changes);
-        });
-      },
+      onClick: () => cycleStatus(ctx, g, { notify: false }),
     }, h('span', { class: 'gb-d-statusdot' }, st.icon), st.label),
     myRating(g),
     g.status === 'done' && g.finished ? h('p', { class: 'gb-d-note' }, `Uitgespeeld ${formatDate(g.finished)}`) : null);

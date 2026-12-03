@@ -1120,3 +1120,8 @@ button.gb-an-row:focus-visible, .gb-an-chip:focus-visible, .gb-an-topbtn:focus-v
   .app-main { max-width: calc(1480px + var(--rail)); }
   .app-header-inner { max-width: none; }
 }
+
+/* W20: zichtbare focus voor de primaire acties in lijst en details. */
+.gb-status:focus-visible, .gb-body:focus-visible, .gb-d-statusbtn:focus-visible, .gb-filter-reset:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
