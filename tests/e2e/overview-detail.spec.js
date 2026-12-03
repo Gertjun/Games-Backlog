@@ -174,8 +174,13 @@ test('W20: kernbediening bij 320 CSS-px, licht/donker en vergrote tekst', async 
     const box = await status.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
+    // The setup used a mouse/touch click; :focus-visible follows keyboard
+    // modality. Move with Tab before restoring focus to the target.
+    await page.getByRole('searchbox', { name: 'Zoeken', exact: true }).focus();
+    await page.keyboard.press('Tab');
     await status.focus();
     await expect(status).toBeFocused();
+    expect(await status.evaluate(el => el.matches(':focus-visible'))).toBe(true);
     expect(await status.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none');
     // 200% root text size is a text enlargement proxy, not native browser zoom.
     await page.evaluate(() => document.documentElement.style.fontSize = '200%');

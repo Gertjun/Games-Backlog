@@ -1,13 +1,34 @@
 import { test, expect } from '@playwright/test';
-import { mkdtemp, cp, writeFile, rm } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { mkdtemp, cp, writeFile, rm, readFile } from 'node:fs/promises';
+import { join, basename, resolve, sep, extname } from 'node:path';
+import { createServer } from 'node:http';
+
+async function fixtureServer(dir) {
+  const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css',
+    '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+  const server = createServer(async (req, res) => {
+    try {
+      const pathname = new URL(req.url, 'http://localhost').pathname;
+      const path = resolve(dir, '.' + (pathname === '/' ? '/index.html' : pathname));
+      if (!path.startsWith(resolve(dir) + sep)) { res.writeHead(403).end(); return; }
+      const bytes = await readFile(path);
+      res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream',
+        'Cache-Control': 'no-store' }).end(bytes);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
+  return { url: 'http://127.0.0.1:' + server.address().port + '/', stop: async () => {
+    if (!server.listening) return;
+    await new Promise((ok, fail) => { server.close(err => err ? fail(err) : ok()); server.closeAllConnections(); });
+  } };
+}
 
 test.use({ serviceWorkers: 'allow' });
 
-test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities', async ({ page, context }) => {
+test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities', async ({ page, context, browserName }) => {
   test.setTimeout(90000);
   const dir = await mkdtemp(join(process.cwd(), '.offline-fixture-'));
-  const root = '/' + basename(dir) + '/';
+  let fixture;
   const password = 'synthetisch-testwachtwoord-2026';
   const title = 'Synthetisch offline spel';
   try {
@@ -19,8 +40,12 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
       });
     }
     await writeFile(join(dir, 'js', 'seed.js'), 'export const SEED = [];');
+    fixture = await fixtureServer(dir);
     let externalRequests = 0;
-    await context.route(/^https?:\/\/(?!127\.0\.0\.1:4173\/)/, route => route.abort());
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      return url.origin === new URL(fixture.url).origin ? route.continue() : route.abort();
+    });
     // WebKit en Chromium onderscheppen requests vanuit een gecontroleerde
     // pagina niet identiek. Mock uitsluitend de externe API op fetch-niveau;
     // de lokale bestanden, versleuteling, IndexedDB en SW blijven echt.
@@ -42,7 +67,15 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
       };
     }, { title });
     await page.addInitScript(() => localStorage.setItem('games-backlog:bio-offer-dismissed', '1'));
-    await page.goto(root);
+    // WebKit's native setOffline + reload fails internally in this runner.
+    // Emulate only the browser's connectivity indicator there; shut down
+    // the actual HTTP origin for BOTH engines before cache restart.
+    await page.addInitScript(({ browserName }) => {
+      if (browserName === 'webkit' && sessionStorage.getItem('test-offline') === '1') {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+      }
+    }, { browserName });
+    await page.goto(fixture.url);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     const cachedSeed = await page.evaluate(async () => (await (await caches.match(new URL('js/seed.js', location.href))).text()));
@@ -66,10 +99,18 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     await page.getByRole('button', { name: 'Vergrendelen', exact: true }).click();
     await expect(page.locator('#screen-lock')).toBeVisible();
     const countBefore = externalRequests;
-    await context.setOffline(true);
+    await page.evaluate(() => sessionStorage.setItem('test-offline', '1'));
+    await fixture.stop();
+    // Independently verify the origin is gone from the Node test process.
+    await expect(fetch(fixture.url)).rejects.toThrow();
+    if (browserName !== 'webkit') await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
-    expect(await page.evaluate(async () => { try { await fetch('./uncached-offline-probe-' + Date.now(), { cache: 'no-store' }); return false; } catch { return true; } })).toBe(true);
+    expect(await page.evaluate(async () => {
+      const url = new URL('./uncached-offline-probe-' + Date.now(), location.href);
+      if (await caches.match(url)) return false;
+      try { await fetch(url, { cache: 'no-store' }); return false; } catch { return true; }
+    })).toBe(true);
     const unlock = page.locator('#form-unlock');
     await expect(unlock).toBeVisible();
     await unlock.locator('input[name="password"][type="password"]').fill(password);
@@ -95,6 +136,7 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
   } finally {
     await context.setOffline(false);
     await page.close();
+    await fixture?.stop();
     await rm(dir, { recursive: true, force: true });
   }
 });
