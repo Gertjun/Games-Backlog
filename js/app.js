@@ -1153,7 +1153,7 @@ function openDetail(ctx, id, opts = {}) {
   const ctrl = new AbortController();
   // core: boxart/scores/feiten (eerst uit de kluis, daarna vers), summary: samenvatting
   const s = {
-    loading: true, error: '', core: null, summary: null, candidates: [],
+    loading: true, offline: false, error: '', core: null, summary: null, candidates: [],
     picker: false, pickerLoading: false, expanded: false, linking: false,
     manual: '', manualResults: null, manualLoading: false,
   };
@@ -1193,6 +1193,17 @@ function openDetail(ctx, id, opts = {}) {
     const mine = ++run;
     const g = findById(ctx.data.games, id);
     const info = stored();
+    s.offline = !navigator.onLine;
+    if (s.offline) {
+      // De kluis bevat de laatst bewaarde kern, niet de externe samenvatting
+      // of afbeeldingsbytes. Geen netwerkpoging of nieuwe registratie offline.
+      s.core = info?.found && (info.pinned || info.query === g.title) ? info : null;
+      s.summary = null;
+      s.loading = false;
+      s.error = s.core ? '' : 'Je bent offline. Er is geen bewaarde informatie voor deze game.';
+      draw();
+      return;
+    }
     let cand = pick || (info?.found && (info.query === g.title || info.pinned) ? candidateFrom(info) : null);
     const want = !pick && !info?.found ? info?.want : '';
     // Zelf vastgelegd dat er (nog) geen pagina bij hoort: niet automatisch zoeken
@@ -1473,7 +1484,11 @@ function detailBody(g, s, { ctx, load, redraw, openPicker, lookup }) {
     h('p', { class: 'gb-skel gb-skel-line' }), h('p', { class: 'gb-skel gb-skel-line' }),
     h('p', { class: 'gb-skel gb-skel-line' }), h('p', { class: 'gb-skel gb-skel-line gb-skel-short' }));
 
-  if (s.error) {
+  if (s.offline && core) {
+    parts.push(h('section', { class: 'card gb-d-section gb-d-message', role: 'status' },
+      h('p', {}, 'Offline: bewaarde game-informatie. De online samenvatting en boxart zijn mogelijk niet beschikbaar.'),
+      h('button', { type: 'button', class: 'btn', onClick: () => load() }, icon(ICON.retry), 'Opnieuw proberen')));
+  } else if (s.error) {
     parts.push(h('section', { class: 'card gb-d-section gb-d-message' },
       h('p', {}, s.error),
       h('button', { type: 'button', class: 'btn', onClick: () => load() }, icon(ICON.retry), 'Opnieuw proberen')));

@@ -4,7 +4,7 @@ test.use({ serviceWorkers: 'block' });
 
 async function createEmptyVault(page, seriesFixture = false) {
   await page.route('**/js/seed.js', route => route.fulfill({
-    contentType: 'application/javascript', body: 'export const SEED = [];',
+    contentType: 'application/javascript', body: 'export const SEED = ' + JSON.stringify(seriesFixture === 'check' ? [['modern', 'Synthetische serie', 'Synthetische basisgame', ['PS5'], 'backlog']] : []) + ';',
   }));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173\/)/, route => route.abort());
   if (seriesFixture) {
@@ -22,7 +22,7 @@ async function createEmptyVault(page, seriesFixture = false) {
       } else if (p.get('ids') === 'Q901|Q902') {
         result = { entities: {
           Q901: entity('Q901', 'Synthetisch testspel W13', ['Q903', 'Q904']),
-          Q902: entity('Q902', 'Synthetisch testspel W13 (Remastered)', ['Q903'])
+          Q902: entity('Q902', seriesFixture === 'check' ? 'SYNTHETISCH TESTSPEL W13' : 'Synthetisch testspel W13 (Remastered)', ['Q903'])
         } };
       } else if (p.get('props') === 'labels' && p.get('ids')?.includes('Q903')) {
         result = { entities: { Q903: { labels: { en: { value: 'PlayStation 5' } } }, Q904: { labels: { en: { value: 'Nintendo Switch' } } } } };
@@ -134,4 +134,57 @@ test('W20: statusfilters op 320 CSS-px behouden toetsenbordfocus en tikvlak', as
   await expect(backlog).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('button', { name: 'Game toevoegen', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('W13: gekoppelde versie mag bewust hetzelfde platform hebben', async ({ page }) => {
+  await createEmptyVault(page);
+  const title = 'Synthetische versie W13';
+  await page.getByRole('button', { name: 'Game toevoegen', exact: true }).click();
+  const first = page.getByRole('dialog', { name: 'Game toevoegen', exact: true });
+  await first.getByLabel('Titel', { exact: true }).fill(title);
+  await first.getByLabel('Platforms (komma-gescheiden)', { exact: true }).fill('PS5');
+  await first.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(first).toBeHidden();
+  await page.locator('button.gb-body').filter({ has: page.locator('.gb-title', { hasText: /^Synthetische versie W13$/ }) }).click();
+  const detail = page.getByRole('dialog', { name: title, exact: true });
+  await expect(detail.locator('.gb-d-message')).toContainText('De informatie kon niet worden opgehaald');
+  await detail.getByRole('button', { name: 'Versie toevoegen', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Versie toevoegen', exact: true });
+  await editor.getByLabel('Titel', { exact: true }).fill(title);
+  await editor.getByLabel('Platforms (komma-gescheiden)', { exact: true }).fill('PS5');
+  const status = page.getByRole('button', { name: title + ': Backlog. Tik voor Bezig', exact: true, includeHidden: true });
+  let message = '';
+  page.once('dialog', async dialog => { message = dialog.message(); await dialog.dismiss(); });
+  await editor.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  expect(message).toContain('Mogelijk dubbele game');
+  await expect(editor).toBeVisible();
+  await expect(status).toHaveCount(1);
+  page.once('dialog', async dialog => dialog.accept());
+  await editor.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(detail.getByRole('button', { name: title + ', PS5, Backlog. Open details', exact: true })).toBeVisible();
+  await detail.getByRole('button', { name: 'Terug', exact: true }).click();
+  await expect(status).toHaveCount(2);
+});
+
+test('W13: Controle Series signaleert dubbele kandidaten binnen dezelfde batch', async ({ page }) => {
+  await createEmptyVault(page, 'check');
+  await page.getByRole('button', { name: 'Controle', exact: true }).click();
+  await page.getByRole('tab', { name: 'Series', exact: true }).click();
+  await page.getByRole('button', { name: 'Series controleren', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Synthetisch testspel W13', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'SYNTHETISCH TESTSPEL W13', exact: true }).check();
+  const add = page.getByRole('button', { name: '2 games toevoegen', exact: true });
+  let message = '';
+  page.once('dialog', async dialog => { message = dialog.message(); await dialog.dismiss(); });
+  await add.click();
+  expect(message).toContain('Mogelijk dubbele games');
+  await expect(add).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Synthetisch testspel W13', exact: true })).toBeChecked();
+  page.once('dialog', async dialog => dialog.accept());
+  await add.click();
+  await page.getByRole('button', { name: 'Overzicht', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Synthetisch testspel W13: Backlog. Tik voor Bezig', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'SYNTHETISCH TESTSPEL W13: Backlog. Tik voor Bezig', exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^3 van 3 games$/ })).toBeVisible();
 });

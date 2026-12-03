@@ -436,6 +436,7 @@ export const coreWikiUrl = (core) => (core.nlTitle ? wikiUrl('nl', core.nlTitle)
  * detailscherm (vrijwel) klaar is als het opent.
  */
 export function prefetch(game, stored) {
+  if (!navigator.onLine) return;
   const start = stored?.pageid ? Promise.resolve([candidateFrom(stored)]) : findCandidates(game);
   start
     .then((list) => {
