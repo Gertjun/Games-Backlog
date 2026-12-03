@@ -4,6 +4,7 @@
 
 - Core 1.6.0; schema 9 behouden, payloadvalidatie, privacy/thema/grafiek- en synchronisatieverbeteringen, uitgestelde detailrendering. WP6.10 uitgesteld (D2). D1 prestatiebeoordeling geaccepteerd.
 - [CI #65](https://github.com/Gertjun/Games-Backlog/actions/runs/47178786725) op 523a8191fb6772a62717d5878776c431194d3c0b: 102 Node, 26 functioneel, 2 vergelijkend, echte upgrade en offline gegevensbehoud groen. Geen fysieke acceptatie of publicatie.
+- Testafhankelijkheden vastgepind met lockfile en browserimage-digest. Technisch gevalideerde broncommit `a453062369747427a35d9606bda2bd194e5870e1`: [CI #67](https://github.com/Gertjun/Games-Backlog/actions/runs/47197665725) groen (102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, echte upgrade/offline heropening, pin/precache). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. Geen fysieke acceptatie of publicatie.
 
 ## 1.35.0 – 2026-11-25
 

@@ -108,3 +108,7 @@ CI #64 op cc92b7b18e7620acc8d0e566ff8d523e33f0e355 volledig groen; D1/D2 explici
 ## WP6.13 technische eindcontrole
 
 #65 op 523a8191fb6772a62717d5878776c431194d3c0b volledig groen, inclusief echte upgrade 1.35.0→1.36.0, beide browserprofielen, offline en data-integriteit. W16 historisch bronbewijs PR #5 en config/worker/manifest; W19 actuele css/app.css gecontroleerd en verouderde verwijzing afwezig. W17 fysieke QR-proef uitgesteld tot na publicatie, WP6.10 uitgesteld D2, D1 van toepassing. Deze documentatiecommit wijzigt uitsluitend Markdown; runtime en tests byte-identiek aan bewezen head. Technische apppoort onderbouwd; formele faseacceptatie, integrale portfolio-poorten en T6/publicatie afzonderlijk open.
+
+## Actuele technische bewijsstand (3 december 2026)
+
+Technisch gevalideerde broncommit `a453062369747427a35d9606bda2bd194e5870e1`: [CI #67](https://github.com/Gertjun/Games-Backlog/actions/runs/47197665725) groen (102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, echte upgrade/offline heropening, pin/precache). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. D1: gedocumenteerde prestatieafwijkingen inclusief beperkingen geaccepteerd. D2: WP6.10 historieontwerp uitgesteld; schema 9 en opslagidentiteit ongewijzigd. Fysieke T5 na publicatie, T6 na expliciet releaseakkoord. Deze registratie vervangt uitsluitend eerdere actuele statusregels, niet de historische bewijsregels.

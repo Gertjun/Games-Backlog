@@ -3,7 +3,7 @@
 > **Dit bestand (toekomst):** alles wat nog moet of kan gebeuren: functies, onderhoud, praktijktests en open punten. Het is de enige takenlijst.
 > **Niet hier:** wat al gebouwd is → [`CHANGELOG.md`](CHANGELOG.md); waarom → [`DECISIONS.md`](DECISIONS.md); de stand van nu → [`README.md`](README.md); hoe het werkt → [`ARCHITECTUUR.md`](ARCHITECTUUR.md).
 
-Bijgewerkt: 20 november 2026 · versie 1.34.4
+Bijgewerkt: 3 december 2026 · gepubliceerd 1.35.0 · kandidaat 1.36.0 (niet gepubliceerd)
 
 Elk punt heeft een vast W-nummer dat nooit opnieuw wordt gebruikt (tot 20 november 2026 geschreven als #1, #2 …). Is een punt klaar, dan haal je het hier weg en zet je het nummer in de changelog bij de versie. Ideeën buiten de huidige taak komen hier ook, maar worden niet ongevraagd gebouwd. Volgende vrije nummer: W21.
 

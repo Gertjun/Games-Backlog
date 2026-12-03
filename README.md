@@ -17,7 +17,7 @@ Elk onderwerp staat op één plek (D13).
 
 ## Stand
 
-Bijgewerkt: 3 december 2026 · gepubliceerd 1.35.0/Core 1.4.0, ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). [CI #64](https://github.com/Gertjun/Games-Backlog/actions/runs/47161538677) op cc92b7b18e7620acc8d0e566ff8d523e33f0e355: 102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, pin/precache groen. D1: prestatieafwijkingen inclusief beperkingen geaccepteerd. D2: WP6.10 historieontwerp uitgesteld; schema 9 en opslagidentiteit ongewijzigd. Aanvullende echte upgradeproef nog te valideren. Zie [technische werkpakketmatrix](docs/PWA-FASE-6.md). Praktijkgebruik na publicatie; geen nieuwe release.
+Bijgewerkt: 3 december 2026 · gepubliceerd 1.35.0/Core 1.4.0; ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). Technisch gevalideerde broncommit `a453062369747427a35d9606bda2bd194e5870e1`: [CI #67](https://github.com/Gertjun/Games-Backlog/actions/runs/47197665725) groen (102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, echte upgrade/offline heropening, pin/precache). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. D1: gedocumenteerde prestatieafwijkingen inclusief beperkingen geaccepteerd. D2: WP6.10 historieontwerp uitgesteld; schema 9 en opslagidentiteit ongewijzigd. Fysieke praktijkcontrole na publicatie; geen merge, formele kandidaatacceptatie of publicatie. Zie [fasebewijs](docs/PWA-FASE-6.md).
 
 ## Synchronisatie instellen
 
