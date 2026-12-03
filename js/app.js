@@ -161,6 +161,22 @@ function withTitleInfo(g, known) {
   };
 }
 
+// W13: alleen een waarschuwing, nooit samenvoegen of verwijderen.
+const duplicateKey = (value) => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+const duplicatePlatform = (value) => {
+  const key = duplicateKey(value);
+  return Object.hasOwn(PLATFORM_ALIASES, key) ? duplicateKey(PLATFORM_ALIASES[key]) : key;
+};
+
+export function possibleDuplicates(games, candidate) {
+  const title = duplicateKey(candidate.title);
+  const platforms = new Set((candidate.platforms || []).map(duplicatePlatform).filter(Boolean));
+  if (!title || !platforms.size) return [];
+  return alive(games).filter((game) =>
+    game.id !== candidate.id && duplicateKey(game.title) === title
+    && (game.platforms || []).some((p) => platforms.has(duplicatePlatform(p))));
+}
+
 export const app = {
   schemaVersion: SCHEMA,
 
@@ -990,6 +1006,15 @@ function openEditor(ctx, id, { versionOf = null } = {}) {
       myScore: parseScore(v.myScore),
     };
     if (!data.title) return;
+    if (!id) {
+      const matches = possibleDuplicates(ctx.data.games, data);
+      if (matches.length) {
+        const first = matches[0];
+        const description = `${first.title} (${first.platforms.join(', ')})`;
+        const more = matches.length > 1 ? ` en ${matches.length - 1} andere` : '';
+        if (!ctx.confirm(`Mogelijk dubbele game: ${description}${more}. Toch als aparte kaart toevoegen?`)) return;
+      }
+    }
     // Jaar zelf weggehaald? Dan niet automatisch opnieuw aanvullen.
     if (id) data.noAutoYear = !data.years.length && (Boolean(g.years?.length) || Boolean(g.noAutoYear));
     await ctx.update((d) => {

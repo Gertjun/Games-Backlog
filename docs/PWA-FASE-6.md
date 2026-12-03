@@ -1,0 +1,28 @@
+# PWA Improvement Program – fase 6 Games Backlog
+
+Stand 3 december 2026. Centraal plan: [PWA-Core #71](https://github.com/Gertjun/PWA-Core/pull/71), geaccepteerde fase-0-SHA 8a976bc492ba54e4d3dc6f15b25905e35d8711b1.
+Nulmeting main 1d8e762d90b915dd5a796addc50ea45abe3e4c1a, tree e3111d291bdb780eb339e8336e265f13325fd3d6. [Tests #48](https://github.com/Gertjun/Games-Backlog/actions/runs/46738109241): beide jobs groen. Core 1.4.0, schema 9; geen upgrade vóór pilotpoort. Fase 5 blijft open; [Energieverbruik #24](https://github.com/Gertjun/Energieverbruik/pull/24), CI #100: 148 Node en 14 Playwright geslaagd.
+
+| Pakket | Bestaand / eerste bundel | Nog nodig |
+|---|---|---|
+| WP6.1 | Officiële Core-pin 1.4.0 | 1.6.0 na pilot; oude kluis/tombstones en T4 |
+| WP6.2 | Core sync, contracttests en ledger | Gedeelde syncdetails, mutatietijd, validator, twee clients en herstel na pilot |
+| WP6.3 | W13: waarschuwing in handmatige toevoeging en Versie toevoegen; gerichte tests voorbereid | CI; serie-import en bewuste edities apart beoordelen; geen automatische samenvoeging |
+| WP6.4 | Responsive lijst/sidebar/boxart en statusknop | W20 audit, 320 CSS-px, focus, 44 px, contrast/200% fysiek |
+| WP6.5 | Lijst, boxart, groepen en apparaatvoorkeuren | Rustige/volledige weergave toetsen zonder extra opslag |
+| WP6.6 | Gecombineerd zoeken/filteren, tellers en voorkeuren in app.js | Ontgrendelde browserregressie incl. reset |
+| WP6.7 | Detail, gameinfo en enrich | Ontbrekende metadata, offline en terugkeerfocus |
+| WP6.8 | cycleStatus en datum bij done | Statuscyclus, opslaan en heropenen; W2/W5 blijven eigen wensen |
+| WP6.9 | Analyse, W6/W7 | Bekende datums en ontbrekende scores expliciet onderscheiden |
+| WP6.10 | Geen betrouwbare volledige verloopregistratie | Eerst gegevenscontract, oudere clients, verwijderingen en goedkeuring bij datamodelwijziging; geen afgeleide fictieve historie |
+| WP6.11 | Groepen, lijst, boxart, analyse | Mobiel, lege toestand en behoud voorkeuren |
+| WP6.12 | Geen reproduceerbare meting aangetroffen | Synthetische kleine/grote lijst: filter/render/verrijking, vijf metingen per scenario, mediaan/spreiding; finale pin opnieuw |
+| WP6.13 | Unit/contract en startup-smoke Chromium/WebKit | T0–T4 op eind-HEAD, W16/W19 docs, W17, fysieke T5; geen T6 zonder akkoord |
+
+## Uitvoeringsvolgorde
+1. W13 waarschuwing en synthetische regressies. Alleen titel+overlappend bekend platform, hoofdletters/witruimte/Unicode en bestaande platformaliassen; behoud titelinterpunctie en editieaanduidingen, tombstones tellen niet mee. Bij annuleren niets schrijven; bewust apart toevoegen blijft mogelijk. Geen schema-, record-ID-, sync- of Core-wijziging.
+2. W20 mobiele audit en gebundelde browserregressies (WP6.4–6.8/6.11).
+3. WP6.9 statistiek uit bekende datums, WP6.12 synthetische prestatiemeting. WP6.10 ontwerp apart vóór eventueel gegevenscontract.
+4. Na pilotpoort: officiële pin, sync/validator en finale regressie, offline herstart, fysieke acceptatie. W17 blijft open.
+
+Lokale Git-toegang gecontroleerd: DNS github.com faalt. Tijdelijke CI-testafspraak geldt. De nieuwe Node- en browserproeven zijn voorbereid; geen volledige lokale suite uitgevoerd. Browserproef vervangt de startlijst door een lege synthetische fixture en blokkeert externe verzoeken; geen SyncData of productiegegevens. CI moet de volledige bestaande suite en pin/precache draaien. Alle werkpakketten blijven open totdat hun toepasselijke bewijs is bevestigd.
