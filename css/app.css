@@ -2,9 +2,7 @@
    App-specifieke stijl — PAS DIT AAN PER APP
    ============================================================= */
 
-/* Accentkleur. Wordt ingesteld door de workflow "Nieuwe app instellen"
-   (tools/setup.mjs); handmatig wijzigen mag ook (dan ook theme_color in
-   manifest.webmanifest aanpassen). */
+/* Accentkleur: wijzig ook theme_color in manifest.webmanifest wanneer nodig. */
 /* Veiligheidsmarge bovenin op de iPad (beginscherm-app). Op de iPhone geeft
    iOS zelf een ruime safe-area door de notch. Op de iPad is die vaak 0,
    terwijl de statusbalk met zijn vervaging er wel overheen ligt. Daarom
@@ -286,7 +284,9 @@ body { background-color: var(--bg); }
 
 .gb-fab {
   position: fixed; z-index: 10;
-  right: calc(20px + var(--safe-right)); bottom: calc(20px + var(--safe-bottom));
+  right: calc(20px + var(--safe-right));
+  /* Core definieert --tabbar alleen bij de onderste navigatiebalk. */
+  bottom: calc(20px + var(--safe-bottom) + var(--tabbar, 0px));
   width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
   background: var(--brand-gradient); color: #fff; font-size: 2rem; line-height: 1;
   box-shadow: 0 8px 24px rgb(91 92 240 / 0.45);
