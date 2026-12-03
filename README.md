@@ -17,7 +17,7 @@ Elk onderwerp staat op één plek (D13).
 
 ## Stand
 
-Bijgewerkt: 3 december 2026 · gepubliceerde basis 1.35.0/Core 1.4.0, ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). [CI #62](https://github.com/Gertjun/Games-Backlog/actions/runs/47136528948) op 4378970612f273f380ef3b3cafcf359881f4872c: 102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven groen; nieuwe preciezere prestatiemeting nog te valideren. Schema 9 en opslagidentiteit ongewijzigd. WP6.10 historieontwerp afzonderlijk te beoordelen. Zie [technische werkpakketmatrix](docs/PWA-FASE-6.md). Praktijkgebruik na publicatie; geen nieuwe release.
+Bijgewerkt: 3 december 2026 · gepubliceerd 1.35.0/Core 1.4.0, ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). [CI #64](https://github.com/Gertjun/Games-Backlog/actions/runs/47161538677) op cc92b7b18e7620acc8d0e566ff8d523e33f0e355: 102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, pin/precache groen. D1: prestatieafwijkingen inclusief beperkingen geaccepteerd. D2: WP6.10 historieontwerp uitgesteld; schema 9 en opslagidentiteit ongewijzigd. Aanvullende echte upgradeproef nog te valideren. Zie [technische werkpakketmatrix](docs/PWA-FASE-6.md). Praktijkgebruik na publicatie; geen nieuwe release.
 
 ## Synchronisatie instellen
 

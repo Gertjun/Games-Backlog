@@ -70,6 +70,9 @@ jobs:
       - name: Preserve functional browser test output
         if: always()
         run: if [ -d test-results ]; then mv test-results functional-test-results; fi
+      - name: Verify real upgrade and offline vault continuity
+        if: github.head_ref == 'claude/pwa-improvement-phase-6'
+        run: node tests/demo-update.mjs .perf-baseline
       - name: Run isolated comparative performance tests
         run: npm run test:e2e -- --grep 'WP6.12:' --workers=1 --reporter=list,html
         env:

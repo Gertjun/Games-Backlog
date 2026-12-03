@@ -186,3 +186,7 @@ python3 -m http.server 8080      # app lokaal openen op http://localhost:8080
 Service workers en Web Crypto werken alleen via `https://` of `localhost`. GitHub Actions (`.github/workflows/test.yml`) draait dezelfde controles bij elke pull request naar `main`.
 
 Appvalidator (EA-06) via APP.validatePayload, structureel en compatibel met oude schema's; mutatietijd uit games/gameInfo, één defensieve snapshot per render. Geen automatische scorecorrectie of nieuwe historiecollectie.
+
+## Ontwikkelkandidaat 1.36.0 (Core 1.6.0)
+
+Schema 9 blijft; WP6.10 uitgesteld (D2). Ingeklapte groepen stellen detail-DOM uit, echte mutatietijd via appvalidator en syncdetails. Functionele Chromium/WebKit-proeven, vergelijkende prestaties en echte cacheherstart op #64; aanvullende upgradeproef in `tests/demo-update.mjs` nog te valideren. Geen fysieke acceptatieclaim.
