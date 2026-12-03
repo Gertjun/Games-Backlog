@@ -106,3 +106,40 @@ test('WP6.9: analyse toont ontbrekende datums en scores zonder fictieve waarden'
   await expect(scores.getByText('gemiddelde score (0 van 2 games)', { exact: true })).toBeVisible();
   await expect(scores.locator('.gb-an-tile').filter({ hasText: 'gemiddelde score (0 van 2 games)' }).locator('strong')).toHaveText('–');
 });
+
+test('WP6.5/11: rustige en volledige weergaven, aantallen en apparaatvoorkeuren', async ({ page }) => {
+  await setup(page);
+  const summary = page.getByRole('status').filter({ hasText: /^3 van 3 games$/ });
+  await expect(summary).toBeVisible();
+  const collapse = page.getByRole('button', { name: 'Alles inklappen', exact: true });
+  await collapse.click();
+  await expect(page.getByRole('button', { name: 'Testspel Alfa: Backlog. Tik voor Bezig', exact: true })).toBeHidden();
+  const chooseView = async (from, to) => {
+    await page.getByRole('button', { name: 'Weergave: ' + from, exact: true }).click();
+    await page.getByRole('listbox', { name: 'Weergave', exact: true }).getByRole('option', { name: to, exact: true }).click();
+  };
+  await chooseView('Per serie', 'Boxart-muur');
+  const wall = page.getByRole('list', { name: 'Boxart-muur', exact: true });
+  await expect(wall.getByRole('button', { name: 'Testspel Alfa, Backlog, PS5', exact: true })).toBeVisible();
+  await expect(wall.getByRole('button')).toHaveCount(3);
+  await page.getByRole('searchbox', { name: 'Zoeken', exact: true }).fill('Alfa');
+  await expect(page.getByRole('status').filter({ hasText: /^1 van 3 games$/ })).toBeVisible();
+  await expect(wall.getByRole('button')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Filters wissen', exact: true }).click();
+  await chooseView('Boxart-muur', 'Per serie');
+  await expect(page.getByRole('button', { name: 'Alles uitklappen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Testspel Alfa: Backlog. Tik voor Bezig', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Vergrendelen', exact: true }).click();
+  await expect(page.locator('#screen-lock')).toBeVisible();
+  await page.reload();
+  const unlock = page.locator('#form-unlock');
+  await unlock.locator('input[name="password"][type="password"]').fill(password);
+  await unlock.getByRole('button', { name: 'Ontgrendelen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Weergave: Per serie', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Alles uitklappen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Testspel Alfa: Backlog. Tik voor Bezig', exact: true })).toBeVisible();
+  await chooseView('Per serie', 'Per platform');
+  await expect(page.getByRole('button', { name: 'PS5 0/2', exact: true })).toBeVisible();
+  await chooseView('Per platform', 'Per releasejaar');
+  await expect(page.getByRole('button', { name: 'Geen jaar 0/3', exact: true })).toBeVisible();
+});

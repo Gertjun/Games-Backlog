@@ -53,6 +53,12 @@ jobs:
           node-version: 22
       - name: Install test dependencies
         run: npm install --no-audit --no-fund
+      - name: Check out immutable performance reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1d8e762d90b915dd5a796addc50ea45abe3e4c1a
+          path: .perf-baseline
+          persist-credentials: false
       - name: Run browser smoke tests
         run: npm run test:e2e -- --reporter=list,html
         env:

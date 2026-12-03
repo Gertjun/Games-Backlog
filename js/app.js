@@ -278,12 +278,19 @@ export const app = {
       return;
     }
     const listEl = h('div', { class: 'gb-list' });
+    const resultCount = h('p', { class: 'gb-result-count muted', role: 'status' });
     const chipsEl = h('div', { class: 'gb-chips', role: 'group', 'aria-label': 'Status' });
 
     // Uitklapmenu's met rechts het aantal games dat je bij die keuze ziet,
     // gerekend met de andere filters die al aan staan.
     const menus = [];
-    const countFor = (key) => (v) => filterGames(all, { ...view, [key]: v }).length;
+    // Eén gefilterde basis per facet in plaats van de hele lijst opnieuw
+    // doorlopen voor iedere afzonderlijke menuoptie.
+    const facetCache = new Map();
+    const countFor = (key) => (v) => {
+      if (!facetCache.has(key)) facetCache.set(key, facetCounts(all, view, key));
+      return facetCache.get(key).get(v) || 0;
+    };
     const menu = (key, label, opts, count) => {
       const m = dropdown({
         label,
@@ -299,8 +306,11 @@ export const app = {
     const refresh = () => {
       reset.disabled = !Object.keys(EMPTY_FILTERS).some((key) => view[key]);
       savePrefs();
-      renderChips(chipsEl, all, refresh);
-      renderList(listEl, all, ctx);
+      facetCache.clear();
+      renderChips(chipsEl, all, refresh, countFor('status'));
+      const filtered = filterGames(all, view);
+      resultCount.textContent = `${filtered.length} van ${all.length} games`;
+      renderList(listEl, all, ctx, filtered);
       menus.forEach((m) => m.update());
     };
 
@@ -353,7 +363,7 @@ export const app = {
     // staat op het scherm Analyse (js/analysis.js).
     root.replaceChildren(h('div', { class: 'gb-layout' },
       h('aside', { class: 'gb-side', 'aria-label': 'Zoeken en filters' }, enrichLine(), pickBtn, search, controls, reset),
-      listEl), addBtn);
+      h('div', { class: 'gb-results' }, resultCount, listEl)), addBtn);
     refresh();
     if (focusGame && focusKind) focusGameAction(root, focusGame, focusKind);
     afterRender(root, ctx);
@@ -424,9 +434,7 @@ function enrichLine() {
   return el;
 }
 
-function renderChips(el, all, refresh) {
-  const base = filterGames(all, { ...view, status: '' });
-  const count = (s) => (s ? base.filter((g) => g.status === s).length : base.length);
+function renderChips(el, all, refresh, count) {
   const choices = [['', 'Alles'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])];
   // Status is een filter, geen tabpaneel. Behoud de knoppen bij filterupdates
   // zodat toetsenbordfocus en de horizontale scrollpositie niet verdwijnen.
@@ -447,7 +455,7 @@ function renderChips(el, all, refresh) {
   });
 }
 
-function filterGames(list, f) {
+export function filterGames(list, f) {
   const q = f.q.trim().toLowerCase();
   return list.filter((g) =>
     (!f.status || g.status === f.status)
@@ -456,6 +464,23 @@ function filterGames(list, f) {
     && (!f.platform || (g.platforms || []).includes(f.platform))
     && (!f.year || (g.years || []).includes(Number(f.year)))
     && (!q || [g.title, g.group, ...(g.platforms || []), ...(g.years || []), g.playedOn, g.notes].join(' ').toLowerCase().includes(q)));
+}
+
+/** Aantallen met alle andere filters actief; dezelfde semantiek als filterGames.
+ * Meerplatform-/meerjaarkaarten tellen per unieke keuze, niet per label.
+ */
+export function facetCounts(list, filters, key) {
+  const base = filterGames(list, { ...filters, [key]: '' });
+  const counts = new Map([['', base.length]]);
+  for (const g of base) {
+    const values = key === 'platform' ? (g.platforms || [])
+      : key === 'year' ? (g.years || []).filter(y => typeof y === 'number').map(String)
+      : key === 'group' ? [g.group?.trim() || NO_SERIES] : [g[key]];
+    for (const value of new Set(values.filter(Boolean))) {
+      counts.set(value, (counts.get(value) || 0) + 1);
+    }
+  }
+  return counts;
 }
 
 // inGroup: binnen één groep (serie, platform of jaar) geldt bij 'Lijstvolgorde'
@@ -490,8 +515,7 @@ function sortBy(list, inGroup) {
   return copy.sort((a, b) => (a.section === 'modern' ? 0 : 1) - (b.section === 'modern' ? 0 : 1));
 }
 
-function renderList(el, all, ctx) {
-  const filtered = filterGames(all, view);
+function renderList(el, all, ctx, filtered = filterGames(all, view)) {
   if (!filtered.length) {
     el.replaceChildren(h('div', { class: 'empty' },
       h('p', { class: 'empty-title' }, all.length ? 'Geen games gevonden' : 'Nog geen games'),
@@ -549,7 +573,8 @@ function renderGroups(el, kind, groups, ctx) {
   };
   const sections = groups.map(({ key, label, items }, i) => {
     const id = `gb-grp-${kind}-${i}`;
-    const list = h('ul', { class: 'card gb-games', id }, sortGames(items, true).map((g) => gameRow(g, ctx)));
+    const list = h('ul', { class: 'card gb-games', id });
+    let populated = false;
     const btn = h('button', { type: 'button', class: 'gb-group-toggle', 'aria-controls': id },
       h('span', { class: 'gb-chev', 'aria-hidden': 'true' }),
       h('span', { class: 'gb-group-name' }, label),
@@ -557,6 +582,10 @@ function renderGroups(el, kind, groups, ctx) {
     const section = h('section', { class: 'gb-group' }, h('h2', { class: 'gb-group-head' }, btn), list);
     const sync = () => {
       const open = !shut.has(key);
+      if (open && !populated) {
+        list.replaceChildren(...sortGames(items, true).map((g) => gameRow(g, ctx)));
+        populated = true;
+      }
       btn.setAttribute('aria-expanded', String(open));
       list.hidden = !open;
       section.classList.toggle('is-collapsed', !open);
