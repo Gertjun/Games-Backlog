@@ -104,3 +104,7 @@ CI #62 op 4378970612f273f380ef3b3cafcf359881f4872c, tree d60a222bd2a184c7d8b9301
 ## WP6.13/9.4 – upgradeproef en eindstand
 
 CI #64 op cc92b7b18e7620acc8d0e566ff8d523e33f0e355 volledig groen; D1/D2 expliciet akkoord. Nieuwe echte Chromium-upgrade van vaste baseline 1d8e762d90b915dd5a796addc50ea45abe3e4c1a naar kandidaat op dezelfde /games/-scope: uitsluitend twee synthetische seedrecords geserveerd (werkelijke seed niet gebruikt), normale statuswijziging, versleutelde kluis, normale Bijwerken-klik, app/worker-versie en siblingcache, exacte schema9/game-records na heropening, offline wijziging tweede record en tweede herstart. Externe metadata geblokkeerd; bestaande metadata/offlineproef blijft verplicht. Geen productiecode, schema, cacheversie of Core gewijzigd. README actualiseert D1/D2 en exact CI-bewijs. Geen native of gelijktijdige oude/nieuwe syncclaim; nieuwe CI vereist.
+
+## WP6.13 technische eindcontrole
+
+#65 op 523a8191fb6772a62717d5878776c431194d3c0b volledig groen, inclusief echte upgrade 1.35.0→1.36.0, beide browserprofielen, offline en data-integriteit. W16 historisch bronbewijs PR #5 en config/worker/manifest; W19 actuele css/app.css gecontroleerd en verouderde verwijzing afwezig. W17 fysieke QR-proef uitgesteld tot na publicatie, WP6.10 uitgesteld D2, D1 van toepassing. Deze documentatiecommit wijzigt uitsluitend Markdown; runtime en tests byte-identiek aan bewezen head. Technische apppoort onderbouwd; formele faseacceptatie, integrale portfolio-poorten en T6/publicatie afzonderlijk open.
