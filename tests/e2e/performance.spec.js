@@ -17,15 +17,18 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
         const base = paths[variant];
         const url = base + 'perf-fixture.html';
         await page.route('**' + url, route => route.fulfill({ contentType: 'text/html', body:
-          '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><main id="app-root"></main>' }));
-        await page.goto(url);
+          '<!doctype html><html lang="nl"><meta name="viewport" content="width=device-width, initial-scale=1">'
+          + '<link rel="stylesheet" href="' + base + 'css/base.css"><link rel="stylesheet" href="' + base + 'css/app.css">'
+          + '<main id="app-root" class="app-root"></main></html>' }));
+        await page.goto(url, { waitUntil: 'load' });
+        await page.evaluate(() => document.fonts.ready);
         const row = await page.evaluate(async ({ base, size }) => {
           localStorage.removeItem('games-backlog:view');
           localStorage.removeItem('games-backlog:collapsed');
           const root = document.querySelector('#app-root');
           const games = Array.from({ length: size }, (_, i) => ({
             id: 'perf-' + i, title: 'Synthetic ' + (i % 10 === 0 ? 'Needle ' : 'Game ') + i, group: 'Group ' + (i % 25),
-            platforms: ['PS5','Switch','PC'][i % 3] ? [['PS5','Switch','PC'][i % 3]] : [],
+            platforms: [['PS5','Switch','PC'][i % 3]],
             years: [1990 + i % 35], status: ['backlog','playing','done'][i % 3],
             section: i % 2 ? 'modern' : 'retro', rating: 0, playedOn: '', finished: '', notes: '', createdAt: 1, updatedAt: 1,
           }));
@@ -40,6 +43,7 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
           const render = () => { const t = performance.now(); app.render(root, ctx); root.getBoundingClientRect(); return performance.now() - t; };
           const firstRenderMs = render();
           const warmRenderMs = render();
+          const fullNodes = root.querySelectorAll('*').length;
           const search = root.querySelector('input[type=search]');
           const t = performance.now();
           search.value = 'Needle'; search.dispatchEvent(new Event('input', { bubbles: true }));
@@ -47,6 +51,15 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
           const filterMs = performance.now() - t;
           const matched = root.querySelectorAll('.gb-game').length;
           const domNodes = root.querySelectorAll('*').length;
+          const collapse = root.querySelector('.gb-collapse-all');
+          collapse.click();
+          const collapsedRenderMs = render();
+          const collapsedNodes = root.querySelectorAll('*').length;
+          const tExpand = performance.now();
+          root.querySelector('.gb-collapse-all').click();
+          root.getBoundingClientRect();
+          const expandMs = performance.now() - tExpand;
+          const expandedMatched = root.querySelectorAll('.gb-game').length;
 
           let requests = 0, writes = 0;
           // Real enrich worker/queue; synthetic transport via intercepted fetch,
@@ -59,11 +72,12 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
             startEnrich({ data: enrichData, update: async mutate => { writes++; mutate(enrichData); } }, 9);
             const deadline = performance.now() + 10000;
             while (progress.active && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
-            return { importMs, firstRenderMs, warmRenderMs, filterMs, matched, domNodes,
+            return { importMs, firstRenderMs, warmRenderMs, filterMs, matched, domNodes, fullNodes, collapsedRenderMs, collapsedNodes, expandMs, expandedMatched,
               enrichMs: performance.now() - start, requests, writes, enrichDone: progress.done, active: progress.active };
           } finally { window.fetch = originalFetch; }
         }, { base, size });
         expect(row.matched).toBe(size / 10);
+        expect(row.expandedMatched).toBe(size / 10);
         expect(row.requests).toBe(12);
         expect(row.enrichDone).toBe(12);
         expect(row.active).toBe(false);
@@ -72,7 +86,7 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
         await page.unroute('**' + url);
       }
     }
-    const metrics = ['importMs','firstRenderMs','warmRenderMs','filterMs','enrichMs','requests','writes','domNodes'];
+    const metrics = ['importMs','firstRenderMs','warmRenderMs','filterMs','enrichMs','requests','writes','domNodes','fullNodes','collapsedRenderMs','collapsedNodes','expandMs'];
     const summary = {};
     for (const variant of ['baseline','candidate']) {
       summary[variant] = Object.fromEntries(metrics.map(key => {

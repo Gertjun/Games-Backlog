@@ -60,9 +60,17 @@ jobs:
           path: .perf-baseline
           persist-credentials: false
       - name: Run browser smoke tests
-        run: npm run test:e2e -- --reporter=list,html
+        run: npm run test:e2e -- --grep-invert 'WP6.12:' --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
+      - name: Preserve functional browser test output
+        if: always()
+        run: if [ -d test-results ]; then mv test-results functional-test-results; fi
+      - name: Run isolated comparative performance tests
+        run: npm run test:e2e -- --grep 'WP6.12:' --workers=1 --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-performance
       - name: Upload Playwright reports and traces
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -70,6 +78,8 @@ jobs:
           name: games-backlog-playwright-report
           path: |
             playwright-report/
+            playwright-report-performance/
+            functional-test-results/
             test-results/
           if-no-files-found: ignore
           retention-days: 7
