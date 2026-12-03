@@ -2,9 +2,7 @@
    App-specifieke stijl — PAS DIT AAN PER APP
    ============================================================= */
 
-/* Accentkleur. Wordt ingesteld door de workflow "Nieuwe app instellen"
-   (tools/setup.mjs); handmatig wijzigen mag ook (dan ook theme_color in
-   manifest.webmanifest aanpassen). */
+/* Accentkleur: wijzig ook theme_color in manifest.webmanifest wanneer nodig. */
 /* Veiligheidsmarge bovenin op de iPad (beginscherm-app). Op de iPhone geeft
    iOS zelf een ruime safe-area door de notch. Op de iPad is die vaak 0,
    terwijl de statusbalk met zijn vervaging er wel overheen ligt. Daarom
@@ -94,11 +92,12 @@ body { background-color: var(--bg); }
 }
 .gb-chips::-webkit-scrollbar { display: none; }
 .gb-chip {
-  flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  flex: none; min-height: var(--tap); padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
   font: inherit; font-size: 0.9rem; cursor: pointer;
 }
-.gb-chip[aria-selected="true"] { background: var(--brand-gradient); border-color: transparent; color: #fff; }
+.gb-chip[aria-pressed="true"] { background: var(--brand-gradient); border-color: transparent; color: #fff; }
+.gb-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .gb-chip-n { margin-left: 6px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 /* Filter, Weergave en Sorteren.
@@ -176,7 +175,7 @@ body { background-color: var(--bg); }
 }
 .gb-status::before {
   content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid var(--border); box-sizing: border-box;
+  border: 2px solid var(--muted); box-sizing: border-box;
   position: absolute; inset: 0; margin: auto; z-index: -1;
 }
 .gb-game[data-status="playing"] .gb-status { color: var(--warn); }
@@ -286,7 +285,9 @@ body { background-color: var(--bg); }
 
 .gb-fab {
   position: fixed; z-index: 10;
-  right: calc(20px + var(--safe-right)); bottom: calc(20px + var(--safe-bottom));
+  right: calc(20px + var(--safe-right));
+  /* Core definieert --tabbar alleen bij de onderste navigatiebalk. */
+  bottom: calc(20px + var(--safe-bottom) + var(--tabbar, 0px));
   width: 56px; height: 56px; border-radius: 50%; border: 0; cursor: pointer;
   background: var(--brand-gradient); color: #fff; font-size: 2rem; line-height: 1;
   box-shadow: 0 8px 24px rgb(91 92 240 / 0.45);
@@ -627,7 +628,7 @@ dialog.gb-detail::backdrop { background: rgb(0 0 0 / 0.5); }
 @media (min-width: 700px) and (hover: hover) {
   .gb-game:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); transform: translateY(-1px); }
   .gb-game + .gb-game:hover { border-top-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-  .gb-chip:hover:not([aria-selected="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .gb-chip:hover:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
   .gb-group-toggle:hover, .gb-collapse-all:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1119,3 +1120,11 @@ button.gb-an-row:focus-visible, .gb-an-chip:focus-visible, .gb-an-topbtn:focus-v
   .app-main { max-width: calc(1480px + var(--rail)); }
   .app-header-inner { max-width: none; }
 }
+
+/* W20: zichtbare focus voor de primaire acties in lijst en details. */
+.gb-status:focus-visible, .gb-body:focus-visible, .gb-d-statusbtn:focus-visible, .gb-filter-reset:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+
+.gb-results { min-width: 0; }
+.gb-result-count { margin: 0 0 12px; font-size: .85rem; font-variant-numeric: tabular-nums; }

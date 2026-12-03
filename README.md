@@ -17,13 +17,7 @@ Elk onderwerp staat op één plek (D13).
 
 ## Stand
 
-Bijgewerkt: 25 november 2026 · migratie-PR **1.35.0** met PWA-Core v1.4.0. Dit blok wordt aan het eind van elke sessie overschreven.
-
-- PWA-Core v1.4.0: gedeelde QR-koppeling zonder PIN of wachtwoord, bestaande v2-codes blijven ondersteund. De code geeft volledige toegang (Core D25). CI en fysieke acceptatie van deze appupdate nog te bevestigen (W17). Historische changelog 1.34.4 ontbreekt nog (W16).
-- Opslagprefix `games-backlog`, datapad `games-backlog/vault.json` en app-schema 9 zijn sinds de overstap naar PWA-Core ongewijzigd.
-- Praktijktest op 18 november (1.34.3): een testspel aanmaken, wijzigen en verwijderen synchroniseerde tussen iPhone en laptop. De gedeelde kern (onder meer offline herstel) is getest via Vaste Lasten, niet opnieuw hier.
-- Hoesafbeeldingen via TheGamesDB wachten op een API-sleutel (W15).
-- Documenten en werkwijze volgen sinds 20 november de uniforme opbouw (D13): nieuw `ARCHITECTUUR.md`, W-nummers in de roadmap, wijzigingen via pull request. De overblijfselen van de oude PWA-template (`docs/`, `tools/setup.mjs`) zijn weggehaald (W18). Voor de interface gelden de UI/UX-richtlijnen uit de projectkennis (D14); de bestaande schermen zijn er nog niet op nagelopen (W20).
+Bijgewerkt: 3 december 2026 · gepubliceerd 1.35.0/Core 1.4.0; ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). Technisch gevalideerde broncommit `a453062369747427a35d9606bda2bd194e5870e1`: [CI #67](https://github.com/Gertjun/Games-Backlog/actions/runs/47197665725) groen (102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, echte upgrade/offline heropening, pin/precache). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. D1: gedocumenteerde prestatieafwijkingen inclusief beperkingen geaccepteerd. D2: WP6.10 historieontwerp uitgesteld; schema 9 en opslagidentiteit ongewijzigd. Fysieke praktijkcontrole na publicatie; geen merge, formele kandidaatacceptatie of publicatie. Zie [fasebewijs](docs/PWA-FASE-6.md).
 
 ## Synchronisatie instellen
 

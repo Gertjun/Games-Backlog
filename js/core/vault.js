@@ -2,12 +2,18 @@
 import { APP } from '../config.js';
 import { createVault } from './vault-factory.js';
 
-const defaultVault = createVault({ storagePrefix: APP.storagePrefix, kdfIterations: APP.kdfIterations });
+const defaultVault = createVault({ storagePrefix: APP.storagePrefix, kdfIterations: APP.kdfIterations, validatePayload: APP.validatePayload });
 
 export { createVault };
 export const KEYS = defaultVault.KEYS;
 export const WrongPasswordError = defaultVault.WrongPasswordError;
 export const StorageWriteError = defaultVault.StorageWriteError;
+export const PayloadValidationError = defaultVault.PayloadValidationError;
+export const planValidatedSync = (...args) => defaultVault.planValidatedSync(...args);
+export const commitValidatedSync = (...args) => defaultVault.commitValidatedSync(...args);
+export const hasPayloadValidator = (...args) => defaultVault.hasPayloadValidator(...args);
+export const assertValidPayload = (...args) => defaultVault.assertValidPayload(...args);
+export const exportInvalidLocalEnvelope = (...args) => defaultVault.exportInvalidLocalEnvelope(...args);
 export const DuplicateVaultInstanceError = defaultVault.DuplicateVaultInstanceError;
 export const flush = (...args) => defaultVault.flush(...args);
 export const getStorageStatus = (...args) => defaultVault.getStorageStatus(...args);

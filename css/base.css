@@ -247,6 +247,7 @@ input[type="file"] { font: inherit; font-size: 0.9rem; color: var(--muted); }
 .btn:hover { filter: brightness(0.97); }
 .btn:active { filter: brightness(0.92); }
 .btn:disabled { opacity: 0.55; cursor: default; }
+#dlg-core-sync-details .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-primary { background: var(--accent); color: var(--accent-contrast); }
 .btn-danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
@@ -748,3 +749,78 @@ dialog.pair-sheet .sheet-body { padding-top: 16px; }
 }
 .card-pad { padding: 16px; display: grid; gap: 12px; }
 .card-title { margin: 0; font-size: 1.05rem; }
+
+/* Opt-in presentatiecontract voor apps die de gedeelde thema's adopteren. */
+:root[data-pwa-theme] {
+  --bg: light-dark(#f4f6f9, #101722);
+  --surface: light-dark(#ffffff, #192330);
+  --surface-2: light-dark(#e8edf3, #223041);
+  --border: light-dark(#6b7787, #899ab0);
+  --text: light-dark(#202b39, #e6edf5);
+  --muted: light-dark(#4a5869, #b4c3d4);
+  --accent: light-dark(#28578e, #8cbcff);
+  --accent-text: var(--accent);
+  --accent-contrast: light-dark(#ffffff, #101722);
+  --ok: light-dark(#17633f, #46dfa0);
+  --danger: light-dark(#9e2635, #ff8994);
+  --warn: light-dark(#754a08, #ffd178);
+}
+
+:root[data-pwa-theme="light"],
+:root[data-pwa-theme="soft"],
+:root[data-pwa-theme="contrast"] { color-scheme: light; }
+:root[data-pwa-theme="dark"],
+:root[data-pwa-theme="black"],
+:root[data-pwa-theme="navy"] { color-scheme: dark; }
+
+:root[data-pwa-theme="black"] {
+  --bg: #000;
+  --surface: #0e1014;
+  --surface-2: #181b22;
+}
+:root[data-pwa-theme="navy"] {
+  --bg: #0a1020;
+  --surface: #111a2e;
+  --surface-2: #1a2540;
+}
+:root[data-pwa-theme="soft"] {
+  --bg: #f3ede3;
+  --surface: #fffaf2;
+  --surface-2: #ece3d4;
+}
+:root[data-pwa-theme="contrast"] {
+  --bg: #fff;
+  --surface: #fff;
+  --surface-2: #eee;
+  --text: #000;
+  --border: #444;
+  --muted: #343434;
+  --accent: #0035a0;
+}
+
+.pwa-visual {
+  --pwa-space-sm: 8px;
+  --pwa-space-md: 16px;
+  --pwa-space-lg: 24px;
+  --pwa-chart-axis: var(--muted);
+  --pwa-chart-grid: var(--border);
+  --pwa-chart-primary: var(--accent-text, var(--accent));
+  --pwa-chart-positive: var(--ok);
+  --pwa-chart-negative: var(--danger);
+  --pwa-chart-height: clamp(180px, 42vw, 320px);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.pwa-visual.card-pad { grid-template-columns: minmax(0, 1fr); padding: var(--pwa-space-md); gap: var(--pwa-space-sm); }
+.pwa-visual .btn { min-block-size: var(--tap); max-inline-size: 100%; white-space: normal; }
+.pwa-visual :is(input, select, textarea) { min-inline-size: 0; min-block-size: var(--tap); max-inline-size: 100%; }
+.pwa-visual :focus-visible { outline: 2px solid var(--pwa-chart-primary); outline-offset: 2px; }
+.pwa-chart .sheet-body { display: grid; gap: var(--pwa-space-md); }
+.pwa-chart-plot { min-inline-size: 0; }
+.pwa-chart-plot svg { display: block; inline-size: 100%; block-size: var(--pwa-chart-height); }
+.pwa-chart-axis { fill: var(--pwa-chart-axis); }
+.pwa-chart-grid { stroke: var(--pwa-chart-grid); }
+.pwa-chart-line { fill: none; stroke: var(--pwa-chart-primary); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.pwa-chart-line[data-trend="positive"] { stroke: var(--pwa-chart-positive); }
+.pwa-chart-line[data-trend="negative"] { stroke: var(--pwa-chart-negative); }
+.pwa-visual .pwa-status-error { color: var(--danger); }

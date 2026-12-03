@@ -25,10 +25,12 @@
 
 import { h, today } from './core/dom.js';
 import { APP } from './config.js';
+import { getMutationTimestamp } from './payload-validation.js';
 import { dropdown } from './dropdown.js';
 import { newRecord, alive, findById, updateById, removeById, mergeCollections } from './core/records.js';
 import { SEED } from './seed.js';
-import { platformIcon, platformKey, platformRank } from './platforms.js';
+import { platformIcon, platformKey, platformRank, PLATFORM_ALIASES } from './platforms.js';
+import { possibleDuplicates } from './duplicates.js';
 import { findCandidates, findPage, lookupInput, loadCore, loadSummary, prefetch, candidateFrom, coreWikiUrl } from './gameinfo.js';
 import { applyCorrections } from './corrections.js';
 import { assignKnownSeries } from './series.js';
@@ -36,7 +38,7 @@ import { openSeriesImport } from './series-dialog.js';
 import { attachSuggestions } from './suggest.js';
 import { renderCheck, countIssues, resetCheckSession, parseScore } from './check.js';
 import { clearSeriesCheck } from './series-check.js';
-import { renderAnalysis } from './analysis.js';
+import { renderAnalysis, finishedYear } from './analysis.js';
 import { splitSeedVersions, relatedIndex, linkKey } from './versions.js';
 import { startEnrich, stopEnrich, onProgress, progress, toStored, notFound, putInfo, infoChanged, bestCandidate } from './enrich.js';
 
@@ -56,7 +58,8 @@ const NO_SERIES = 'Overig';
 
 // Filters, weergave en sortering. grouped: per serie, per platform, per
 // releasejaar, als één lijst of als boxart-muur; sort geldt binnen elke groep.
-const view = { q: '', status: '', section: '', group: '', platform: '', year: '', grouped: 'yes', sort: 'list' };
+const EMPTY_FILTERS = { q: '', status: '', section: '', group: '', platform: '', year: '' };
+const view = { ...EMPTY_FILTERS, grouped: 'yes', sort: 'list' };
 
 // Per apparaat onthouden (1.30.0): filters, weergave en sortering staan in de
 // localStorage van dit apparaat, buiten de kluis en dus niet versleuteld en
@@ -101,24 +104,12 @@ loadPrefs();
 const collator = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
 const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort(collator.compare);
 const dateFmt = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
-const formatDate = (s) => (s ? dateFmt.format(new Date(`${s}T12:00:00`)) : '');
+const formatDate = (s) => finishedYear(s) !== null ? dateFmt.format(new Date(`${s}T12:00:00`)) : (s ? 'Ongeldige datum' : '');
 const uniqYears = (arr) => [...new Set(arr.map(Number).filter(isYear))].sort((a, b) => a - b);
 
 /* ---------- Jaar en platform uit de titel halen ---------- */
 
 // Schrijfwijzen in titels → het platformlabel dat de app gebruikt
-const PLATFORM_ALIASES = {
-  'nintendo entertainment system': 'NES', famicom: 'NES',
-  'super nintendo': 'SNES', 'super famicom': 'SNES',
-  'game boy': 'GB', gameboy: 'GB', 'game boy color': 'GBC', 'game boy advance': 'GBA',
-  'nintendo 64': 'N64', gamecube: 'GC', 'nintendo gamecube': 'GC',
-  wiiware: 'Wii', 'nintendo ds': 'NDS', ds: 'NDS', 'nintendo 3ds': '3DS',
-  'nintendo switch': 'Switch',
-  playstation: 'PS1', 'playstation 1': 'PS1', psx: 'PS1', ps: 'PS1',
-  'playstation 2': 'PS2', 'playstation 3': 'PS3', 'playstation 4': 'PS4', 'playstation 5': 'PS5',
-  'playstation portable': 'PSP', 'pc engine': 'PCE', turbografx: 'PCE', 'turbografx-16': 'PCE',
-  'sega genesis': 'Genesis', 'mega drive': 'Genesis', 'sega mega drive': 'Genesis',
-};
 const BASE_PLATFORMS = ['NES', 'SNES', 'GB', 'GBC', 'GBA', 'N64', 'GC', 'Wii', 'Wii U', 'NDS', '3DS',
   'Switch', 'PS1', 'PS2', 'PS3', 'PS4', 'PS5', 'PSP', 'PS Vita', 'PCE', 'Genesis', 'Xbox', 'PC'];
 
@@ -163,6 +154,7 @@ function withTitleInfo(g, known) {
 
 export const app = {
   schemaVersion: SCHEMA,
+  getMutationTimestamp,
 
   // Schermen in de navigatie van de schil (core/nav.js); Instellingen komt er vanzelf bij.
   screens: [
@@ -245,8 +237,13 @@ export const app = {
   },
 
   render(root, ctx) {
-    const all = alive(ctx.data.games);
-    infoById = new Map(alive(ctx.data.gameInfo).map((r) => [r.id, r]));
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const focusGame = active?.dataset.gameId;
+    const focusKind = active?.dataset.gameAction;
+    // Eén defensieve snapshot per render; geen extra kopie voor de metadata.
+    const data = ctx.data;
+    const all = alive(data.games);
+    infoById = new Map(alive(data.gameInfo).map((r) => [r.id, r]));
     relatedById = relatedIndex(all);
     // Wisselen van scherm: de schil tekent opnieuw; een lopende controle begint dan opnieuw.
     if (lastScreen !== ctx.screen) {
@@ -285,12 +282,19 @@ export const app = {
       return;
     }
     const listEl = h('div', { class: 'gb-list' });
-    const chipsEl = h('div', { class: 'gb-chips', role: 'tablist', 'aria-label': 'Status' });
+    const resultCount = h('p', { class: 'gb-result-count muted', role: 'status' });
+    const chipsEl = h('div', { class: 'gb-chips', role: 'group', 'aria-label': 'Status' });
 
     // Uitklapmenu's met rechts het aantal games dat je bij die keuze ziet,
     // gerekend met de andere filters die al aan staan.
     const menus = [];
-    const countFor = (key) => (v) => filterGames(all, { ...view, [key]: v }).length;
+    // Eén gefilterde basis per facet in plaats van de hele lijst opnieuw
+    // doorlopen voor iedere afzonderlijke menuoptie.
+    const facetCache = new Map();
+    const countFor = (key) => (v) => {
+      if (!facetCache.has(key)) facetCache.set(key, facetCounts(all, view, key));
+      return facetCache.get(key).get(v) || 0;
+    };
     const menu = (key, label, opts, count) => {
       const m = dropdown({
         label,
@@ -304,9 +308,13 @@ export const app = {
 
     dropStaleFilters(all);
     const refresh = () => {
+      reset.disabled = !Object.keys(EMPTY_FILTERS).some((key) => view[key]);
       savePrefs();
-      renderChips(chipsEl, all, refresh);
-      renderList(listEl, all, ctx);
+      facetCache.clear();
+      renderChips(chipsEl, all, refresh, countFor('status'));
+      const filtered = filterGames(all, view);
+      resultCount.textContent = `${filtered.length} van ${all.length} games`;
+      renderList(listEl, all, ctx, filtered);
       menus.forEach((m) => m.update());
     };
 
@@ -315,6 +323,11 @@ export const app = {
       'aria-label': 'Zoeken', autocomplete: 'off', class: 'gb-search',
       onInput: (e) => { view.q = e.target.value; refresh(); },
     });
+
+    const reset = h('button', {
+      type: 'button', class: 'btn gb-filter-reset',
+      onClick: () => { Object.assign(view, EMPTY_FILTERS); search.value = ''; refresh(); search.focus(); },
+    }, 'Filters wissen');
 
     // De keuzes staan in groepen met een kop (Filter, Weergave, Sorteren).
     // In de zijbalk (iPad liggend, laptop) zie je de koppen en is de status
@@ -353,9 +366,10 @@ export const app = {
     // staan zoeken en filters in een zijbalk naast de lijst. De voortgang
     // staat op het scherm Analyse (js/analysis.js).
     root.replaceChildren(h('div', { class: 'gb-layout' },
-      h('aside', { class: 'gb-side', 'aria-label': 'Zoeken en filters' }, enrichLine(), pickBtn, search, controls),
-      listEl), addBtn);
+      h('aside', { class: 'gb-side', 'aria-label': 'Zoeken en filters' }, enrichLine(), pickBtn, search, controls, reset),
+      h('div', { class: 'gb-results' }, resultCount, listEl)), addBtn);
     refresh();
+    if (focusGame && focusKind) focusGameAction(root, focusGame, focusKind);
     afterRender(root, ctx);
   },
 };
@@ -366,7 +380,7 @@ let go = () => {};
 
 /** Vanuit Analyse naar Overzicht, met alleen dit filter aan (zoeken leeg). */
 function showFiltered(filter) {
-  Object.assign(view, { q: '', status: '', section: '', group: '', platform: '', year: '' }, filter);
+  Object.assign(view, EMPTY_FILTERS, filter);
   go('overview');
 }
 
@@ -424,17 +438,28 @@ function enrichLine() {
   return el;
 }
 
-function renderChips(el, all, refresh) {
-  const base = filterGames(all, { ...view, status: '' });
-  const count = (s) => (s ? base.filter((g) => g.status === s).length : base.length);
-  el.replaceChildren(...[['', 'Alles'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])].map(([key, label]) =>
-    h('button', {
-      type: 'button', role: 'tab', class: 'gb-chip', 'aria-selected': String(view.status === key),
-      onClick: () => { view.status = key; refresh(); },
-    }, label, h('span', { class: 'gb-chip-n' }, String(count(key))))));
+function renderChips(el, all, refresh, count) {
+  const choices = [['', 'Alles'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])];
+  // Status is een filter, geen tabpaneel. Behoud de knoppen bij filterupdates
+  // zodat toetsenbordfocus en de horizontale scrollpositie niet verdwijnen.
+  if (!el.children.length) {
+    for (const [key, label] of choices) {
+      el.append(h('button', {
+        type: 'button', class: 'gb-chip', 'aria-label': label,
+        onClick: () => { view.status = key; refresh(); },
+      }, label, h('span', { class: 'gb-chip-n', 'aria-hidden': 'true' })));
+    }
+  }
+  choices.forEach(([key, label], i) => {
+    const btn = el.children[i];
+    const n = count(key);
+    btn.setAttribute('aria-pressed', String(view.status === key));
+    btn.setAttribute('aria-label', `${label}: ${n}`);
+    btn.querySelector('.gb-chip-n').textContent = String(n);
+  });
 }
 
-function filterGames(list, f) {
+export function filterGames(list, f) {
   const q = f.q.trim().toLowerCase();
   return list.filter((g) =>
     (!f.status || g.status === f.status)
@@ -443,6 +468,23 @@ function filterGames(list, f) {
     && (!f.platform || (g.platforms || []).includes(f.platform))
     && (!f.year || (g.years || []).includes(Number(f.year)))
     && (!q || [g.title, g.group, ...(g.platforms || []), ...(g.years || []), g.playedOn, g.notes].join(' ').toLowerCase().includes(q)));
+}
+
+/** Aantallen met alle andere filters actief; dezelfde semantiek als filterGames.
+ * Meerplatform-/meerjaarkaarten tellen per unieke keuze, niet per label.
+ */
+export function facetCounts(list, filters, key) {
+  const base = filterGames(list, { ...filters, [key]: '' });
+  const counts = new Map([['', base.length]]);
+  for (const g of base) {
+    const values = key === 'platform' ? (g.platforms || [])
+      : key === 'year' ? (g.years || []).filter(y => typeof y === 'number').map(String)
+      : key === 'group' ? [g.group?.trim() || NO_SERIES] : [g[key]];
+    for (const value of new Set(values.filter(Boolean))) {
+      counts.set(value, (counts.get(value) || 0) + 1);
+    }
+  }
+  return counts;
 }
 
 // inGroup: binnen één groep (serie, platform of jaar) geldt bij 'Lijstvolgorde'
@@ -477,8 +519,7 @@ function sortBy(list, inGroup) {
   return copy.sort((a, b) => (a.section === 'modern' ? 0 : 1) - (b.section === 'modern' ? 0 : 1));
 }
 
-function renderList(el, all, ctx) {
-  const filtered = filterGames(all, view);
+function renderList(el, all, ctx, filtered = filterGames(all, view)) {
   if (!filtered.length) {
     el.replaceChildren(h('div', { class: 'empty' },
       h('p', { class: 'empty-title' }, all.length ? 'Geen games gevonden' : 'Nog geen games'),
@@ -536,7 +577,8 @@ function renderGroups(el, kind, groups, ctx) {
   };
   const sections = groups.map(({ key, label, items }, i) => {
     const id = `gb-grp-${kind}-${i}`;
-    const list = h('ul', { class: 'card gb-games', id }, sortGames(items, true).map((g) => gameRow(g, ctx)));
+    const list = h('ul', { class: 'card gb-games', id });
+    let populated = false;
     const btn = h('button', { type: 'button', class: 'gb-group-toggle', 'aria-controls': id },
       h('span', { class: 'gb-chev', 'aria-hidden': 'true' }),
       h('span', { class: 'gb-group-name' }, label),
@@ -544,6 +586,10 @@ function renderGroups(el, kind, groups, ctx) {
     const section = h('section', { class: 'gb-group' }, h('h2', { class: 'gb-group-head' }, btn), list);
     const sync = () => {
       const open = !shut.has(key);
+      if (open && !populated) {
+        list.replaceChildren(...sortGames(items, true).map((g) => gameRow(g, ctx)));
+        populated = true;
+      }
       btn.setAttribute('aria-expanded', String(open));
       list.hidden = !open;
       section.classList.toggle('is-collapsed', !open);
@@ -616,6 +662,14 @@ function groupByYear(filtered) {
   return [...groups].sort(([a], [b]) => num(a) - num(b)).map(([key, items]) => ({ key, label: key, items }));
 }
 
+// Gebruik het bestaande record-ID, niet de titel (meerdere kaarten kunnen
+// dezelfde titel hebben). Geen interpolatie van data in CSS-selectors.
+function focusGameAction(root, id, action) {
+  const match = [...root.querySelectorAll('button[data-game-id]')]
+    .find((button) => button.dataset.gameId === id && button.dataset.gameAction === action && button.getClientRects().length);
+  (match || root.querySelector('input.gb-search'))?.focus({ preventScroll: true });
+}
+
 function gameRow(g, ctx) {
   const st = STATUS[g.status] || STATUS.backlog;
   // Labels staan altijd op één regel, in volgorde van belang (zie .gb-meta in app.css):
@@ -637,14 +691,14 @@ function gameRow(g, ctx) {
   ];
   return h('li', { class: 'gb-game', dataset: { status: g.status } },
     h('button', {
-      class: 'gb-status', type: 'button',
+      class: 'gb-status', type: 'button', dataset: { gameId: g.id, gameAction: 'status' },
       'aria-label': `${g.title}: ${st.label}. Tik voor ${STATUS[NEXT[g.status] || 'playing'].label}`,
       onClick: () => cycleStatus(ctx, g),
     }, st.icon),
     h('button', {
-      class: 'gb-body', type: 'button',
+      class: 'gb-body', type: 'button', dataset: { gameId: g.id, gameAction: 'detail' },
       onPointerdown: () => prefetch(g, infoById.get(g.id)),
-      onClick: () => openDetail(ctx, g.id),
+      onClick: (e) => openDetail(ctx, g.id, { opener: e.currentTarget }),
     },
       h('span', { class: 'gb-title', title: g.title }, g.title),
       h('span', { class: 'gb-meta' }, meta)),
@@ -693,14 +747,17 @@ function scoreBadge(info, g) {
   }, String(sc.score));
 }
 
-async function cycleStatus(ctx, g) {
-  const status = NEXT[g.status] || 'playing';
+async function cycleStatus(ctx, g, { notify = true } = {}) {
+  let status;
   await ctx.update((d) => {
+    const current = findById(d.games, g.id);
+    if (!current) return;
+    status = NEXT[current.status] || 'playing';
     const changes = { status };
-    if (status === 'done' && !g.finished) changes.finished = today();
+    if (status === 'done' && !current.finished) changes.finished = today();
     updateById(d.games, g.id, changes);
   });
-  ctx.toast(`${g.title}: ${STATUS[status].label}`, status === 'done' ? 'ok' : 'info');
+  if (notify && status) ctx.toast(`${g.title}: ${STATUS[status].label}`, status === 'done' ? 'ok' : 'info');
 }
 
 /* ---------- Boxart ---------- */
@@ -747,9 +804,9 @@ function wallTile(g, ctx) {
     relatedById.has(g.id) ? `ook verschenen${others.length ? ` op ${others.join(', ')}` : ' in andere versies'}` : ''].filter(Boolean).join(', ');
   return h('li', { class: 'gb-wall-item', dataset: { status: g.status } },
     h('button', {
-      type: 'button', class: 'gb-wall-tile', title: g.title, 'aria-label': label,
+      type: 'button', class: 'gb-wall-tile', title: g.title, 'aria-label': label, dataset: { gameId: g.id, gameAction: 'detail' },
       onPointerdown: () => prefetch(g, info),
-      onClick: () => openDetail(ctx, g.id),
+      onClick: (e) => openDetail(ctx, g.id, { opener: e.currentTarget }),
     },
     coverArt(g, info?.found ? wallImage(info.image) : ''),
     g.status !== 'backlog' ? h('span', { class: 'gb-wall-status', 'aria-hidden': 'true' }, st.icon) : null,
@@ -990,6 +1047,15 @@ function openEditor(ctx, id, { versionOf = null } = {}) {
       myScore: parseScore(v.myScore),
     };
     if (!data.title) return;
+    if (!id) {
+      const matches = possibleDuplicates(ctx.data.games, data);
+      if (matches.length) {
+        const first = matches[0];
+        const description = `${first.title} (${first.platforms.join(', ')})`;
+        const more = matches.length > 1 ? ` en ${matches.length - 1} andere` : '';
+        if (!ctx.confirm(`Mogelijk dubbele game: ${description}${more}. Toch als aparte kaart toevoegen?`)) return;
+      }
+    }
     // Jaar zelf weggehaald? Dan niet automatisch opnieuw aanvullen.
     if (id) data.noAutoYear = !data.years.length && (Boolean(g.years?.length) || Boolean(g.noAutoYear));
     await ctx.update((d) => {
@@ -1084,12 +1150,14 @@ const scoreLevel = (n) => (n >= 75 ? 'good' : n >= 50 ? 'mixed' : 'bad');
 
 function openDetail(ctx, id, opts = {}) {
   if (!findById(ctx.data.games, id)) return;
+  const opener = opts.opener || document.activeElement;
+  const returnScreen = ctx.screen;
   detail?.close();
 
   const ctrl = new AbortController();
   // core: boxart/scores/feiten (eerst uit de kluis, daarna vers), summary: samenvatting
   const s = {
-    loading: true, error: '', core: null, summary: null, candidates: [],
+    loading: true, offline: false, error: '', core: null, summary: null, candidates: [],
     picker: false, pickerLoading: false, expanded: false, linking: false,
     manual: '', manualResults: null, manualLoading: false,
   };
@@ -1119,7 +1187,9 @@ function openDetail(ctx, id, opts = {}) {
     if (!g) { dlg.close(); return; }
     heroEl.classList.remove('no-image');
     heroEl.replaceChildren(...detailHero(g, s, img).filter(Boolean));
+    const statusFocused = bodyEl.contains(document.activeElement) && document.activeElement.matches('.gb-d-statusbtn');
     bodyEl.replaceChildren(...detailBody(g, s, { ctx, load, redraw: draw, openPicker, lookup }).filter(Boolean));
+    if (statusFocused) bodyEl.querySelector('.gb-d-statusbtn')?.focus({ preventScroll: true });
   };
 
   /** Laadt de game; met `pick` een zelf gekozen Wikipedia-pagina. */
@@ -1127,6 +1197,17 @@ function openDetail(ctx, id, opts = {}) {
     const mine = ++run;
     const g = findById(ctx.data.games, id);
     const info = stored();
+    s.offline = !navigator.onLine;
+    if (s.offline) {
+      // De kluis bevat de laatst bewaarde kern, niet de externe samenvatting
+      // of afbeeldingsbytes. Geen netwerkpoging of nieuwe registratie offline.
+      s.core = info?.found && (info.pinned || info.query === g.title) ? info : null;
+      s.summary = null;
+      s.loading = false;
+      s.error = s.core ? '' : 'Je bent offline. Er is geen bewaarde informatie voor deze game.';
+      draw();
+      return;
+    }
     let cand = pick || (info?.found && (info.query === g.title || info.pinned) ? candidateFrom(info) : null);
     const want = !pick && !info?.found ? info?.want : '';
     // Zelf vastgelegd dat er (nog) geen pagina bij hoort: niet automatisch zoeken
@@ -1213,7 +1294,13 @@ function openDetail(ctx, id, opts = {}) {
   dlg.addEventListener('close', () => {
     ctrl.abort();
     dlg.remove();
-    if (detail?.dlg === dlg) detail = null;
+    if (detail?.dlg !== dlg) return;
+    detail = null;
+    const root = document.querySelector('#app-root');
+    // Geen focus naar een vergrendelde app, ander scherm of andere dialoog.
+    if (!root?.childElementCount || ctx.screen !== returnScreen || document.querySelector('dialog[open]')) return;
+    if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
+    else if (returnScreen === 'overview') focusGameAction(root, id, 'detail');
   });
   detail = { dlg, refresh: draw, close: () => dlg.close() };
   document.body.append(dlg);
@@ -1310,13 +1397,7 @@ function progressCard(g, ctx) {
     h('button', {
       type: 'button', class: 'gb-d-statusbtn', dataset: { status: g.status },
       'aria-label': `Status: ${st.label}. Tik voor ${STATUS[next].label}`,
-      onClick: async () => {
-        await ctx.update((d) => {
-          const changes = { status: next };
-          if (next === 'done' && !g.finished) changes.finished = today();
-          updateById(d.games, g.id, changes);
-        });
-      },
+      onClick: () => cycleStatus(ctx, g, { notify: false }),
     }, h('span', { class: 'gb-d-statusdot' }, st.icon), st.label),
     myRating(g),
     g.status === 'done' && g.finished ? h('p', { class: 'gb-d-note' }, `Uitgespeeld ${formatDate(g.finished)}`) : null);
@@ -1407,7 +1488,11 @@ function detailBody(g, s, { ctx, load, redraw, openPicker, lookup }) {
     h('p', { class: 'gb-skel gb-skel-line' }), h('p', { class: 'gb-skel gb-skel-line' }),
     h('p', { class: 'gb-skel gb-skel-line' }), h('p', { class: 'gb-skel gb-skel-line gb-skel-short' }));
 
-  if (s.error) {
+  if (s.offline && core) {
+    parts.push(h('section', { class: 'card gb-d-section gb-d-message', role: 'status' },
+      h('p', {}, 'Offline: bewaarde game-informatie. De online samenvatting en boxart zijn mogelijk niet beschikbaar.'),
+      h('button', { type: 'button', class: 'btn', onClick: () => load() }, icon(ICON.retry), 'Opnieuw proberen')));
+  } else if (s.error) {
     parts.push(h('section', { class: 'card gb-d-section gb-d-message' },
       h('p', {}, s.error),
       h('button', { type: 'button', class: 'btn', onClick: () => load() }, icon(ICON.retry), 'Opnieuw proberen')));

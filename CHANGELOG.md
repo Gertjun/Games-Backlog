@@ -1,9 +1,19 @@
 # Changelog
 
+## 1.36.0 – ontwikkelkandidaat (niet gepubliceerd)
+
+- Core 1.6.0; schema 9 behouden, payloadvalidatie, privacy/thema/grafiek- en synchronisatieverbeteringen, uitgestelde detailrendering. WP6.10 uitgesteld (D2). D1 prestatiebeoordeling geaccepteerd.
+- [CI #65](https://github.com/Gertjun/Games-Backlog/actions/runs/47178786725) op 523a8191fb6772a62717d5878776c431194d3c0b: 102 Node, 26 functioneel, 2 vergelijkend, echte upgrade en offline gegevensbehoud groen. Geen fysieke acceptatie of publicatie.
+- Testafhankelijkheden vastgepind met lockfile en browserimage-digest. Technisch gevalideerde broncommit `a453062369747427a35d9606bda2bd194e5870e1`: [CI #67](https://github.com/Gertjun/Games-Backlog/actions/runs/47197665725) groen (102/102 Node, 26/26 functionele en 2/2 vergelijkende browserproeven, echte upgrade/offline heropening, pin/precache). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. Geen fysieke acceptatie of publicatie.
+
 ## 1.35.0 – 2026-11-25
 
 - PWA-Core v1.4.0: QR-koppeling en tekstcode zonder PIN of kluiswachtwoord. Deel deze volledige toegang uitsluitend met je eigen apparaat (Core D25). Legacy v2 blijft ondersteund.
 - Opslagprefix, datapad, schema 9 en passkey-opslag blijven ongewijzigd; release-pin en precache bijgewerkt.
+
+## 1.34.4 – 2026-11-18 (historische bronregistratie)
+
+- Core 1.3.0 / PAIR-2 geïntegreerd in [PR #5](https://github.com/Gertjun/Games-Backlog/pull/5), mergecommit bda7b7bbddc55fdf7571b95bd40fd8d0ed04294f; config en worker beide 1.34.4, Core-manifest 1.3.0 op fd47638355d975d85dfc376b07810b4b0e4b2a63. Latere Core 1.4.0 vervangt deze koppelmethode. Historische fysieke acceptatie W17 niet afgevinkt.
 
 ## 1.34.3 – 2026-11-17
 

@@ -26,6 +26,7 @@ import { api, withTimeout, WIKIDATA } from './gameinfo.js';
 import { searchSeries, loadSeriesGames, cleanSeriesName, sectionFor } from './series.js';
 import { platformIcon, platformKey } from './platforms.js';
 import { putInfo } from './enrich.js';
+import { confirmDuplicateBatch } from './duplicates.js';
 
 const NO_SERIES = 'Overig';
 const P_SERIES = 'P179';
@@ -390,6 +391,8 @@ function seriesCard(r, deps, myPlatforms) {
   addBtn.addEventListener('click', async () => {
     const chosen = r.missing.filter((wd) => state.picked.has(keyOf(wd)));
     if (!chosen.length) return;
+    const candidates = chosen.map((wd) => ({ title: wd.title, platforms: wd.options.filter((p) => state.picked.get(keyOf(wd)).has(p)) }));
+    if (!confirmDuplicateBatch(ctx, candidates)) return;
     await ctx.update((d) => {
       for (const wd of chosen) {
         const platforms = wd.options.filter((p) => state.picked.get(keyOf(wd)).has(p));

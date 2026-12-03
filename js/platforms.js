@@ -85,3 +85,17 @@ export const platformRank = (p) => {
   const i = ORDER.indexOf(p);
   return i < 0 ? ORDER.length : i;
 };
+
+// Bestaande aliassen voor titel- en duplicaatcontrole.
+export const PLATFORM_ALIASES = {
+  'nintendo entertainment system': 'NES', famicom: 'NES',
+  'super nintendo': 'SNES', 'super famicom': 'SNES',
+  'game boy': 'GB', gameboy: 'GB', 'game boy color': 'GBC', 'game boy advance': 'GBA',
+  'nintendo 64': 'N64', gamecube: 'GC', 'nintendo gamecube': 'GC',
+  wiiware: 'Wii', 'nintendo ds': 'NDS', ds: 'NDS', 'nintendo 3ds': '3DS',
+  'nintendo switch': 'Switch',
+  playstation: 'PS1', 'playstation 1': 'PS1', psx: 'PS1', ps: 'PS1',
+  'playstation 2': 'PS2', 'playstation 3': 'PS3', 'playstation 4': 'PS4', 'playstation 5': 'PS5',
+  'playstation portable': 'PSP', 'pc engine': 'PCE', turbografx: 'PCE', 'turbografx-16': 'PCE',
+  'sega genesis': 'Genesis', 'mega drive': 'Genesis', 'sega mega drive': 'Genesis',
+};

@@ -25,12 +25,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: Install test dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run unit and contract tests
         run: npm run test:unit
       - name: Verify official PWA-Core release pin and checksums
@@ -43,20 +45,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: Install test dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+      - name: Check out immutable performance reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 1d8e762d90b915dd5a796addc50ea45abe3e4c1a
+          path: .perf-baseline
+          persist-credentials: false
       - name: Run browser smoke tests
-        run: npm run test:e2e -- --reporter=list,html
+        run: npm run test:e2e -- --grep-invert 'WP6.12:' --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never
+      - name: Preserve functional browser test output
+        if: always()
+        run: if [ -d test-results ]; then mv test-results functional-test-results; fi
+      - name: Verify real upgrade and offline vault continuity
+        if: github.head_ref == 'claude/pwa-improvement-phase-6'
+        run: node tests/demo-update.mjs .perf-baseline
+      - name: Run isolated comparative performance tests
+        run: npm run test:e2e -- --grep 'WP6.12:' --workers=1 --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-performance
       - name: Upload Playwright reports and traces
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -64,6 +85,8 @@ jobs:
           name: games-backlog-playwright-report
           path: |
             playwright-report/
+            playwright-report-performance/
+            functional-test-results/
             test-results/
           if-no-files-found: ignore
           retention-days: 7
