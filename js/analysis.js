@@ -112,19 +112,38 @@ function progressCard({ all, status, jump }) {
 
 /* ---------- Uitgespeeld per jaar ---------- */
 
-function yearCard({ all }) {
-  const done = all.filter((g) => g.status === 'done');
+/** Alleen een werkelijk bestaande ISO-kalenderdatum; geen release- of mutatiejaar. */
+export function finishedYear(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return null;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? Number(value.slice(0, 4)) : null;
+}
+
+export function completionStats(all) {
+  const done = all.filter((g) => !g.deleted && g.status === 'done');
   const byYear = new Map();
+  let noDate = 0;
+  let invalidDate = 0;
   for (const g of done) {
-    const y = /^\d{4}/.test(g.finished || '') ? Number(g.finished.slice(0, 4)) : null;
-    if (y) byYear.set(y, (byYear.get(y) || 0) + 1);
+    const y = finishedYear(g.finished);
+    if (y !== null) byYear.set(y, (byYear.get(y) || 0) + 1);
+    else if (!g.finished) noDate++;
+    else invalidDate++;
   }
-  const noDate = done.length - [...byYear.values()].reduce((a, b) => a + b, 0);
+  return { byYear, noDate, invalidDate, total: done.length };
+}
+
+function yearCard({ all }) {
+  const { byYear, noDate, invalidDate, total } = completionStats(all);
+  const missing = [
+    noDate ? h('p', { class: 'gb-an-note' }, `${games(noDate)} uitgespeeld zonder datum.`) : null,
+    invalidDate ? h('p', { class: 'gb-an-note' }, `${games(invalidDate)} uitgespeeld met ongeldige datum. Corrigeer de datum bij de game.`) : null,
+  ];
   if (!byYear.size) {
     return card('Uitgespeeld per jaar', h('p', { class: 'gb-an-empty' },
-      done.length
-        ? 'Nog geen datums. Vul bij een uitgespeelde game "Uitgespeeld op" in, dan verschijnt hij hier.'
-        : 'Nog niets uitgespeeld. Zet je een game op Uitgespeeld, dan komt de datum er vanzelf bij.'));
+      total
+        ? 'Nog geen geldige datums. Vul bij een uitgespeelde game "Uitgespeeld op" in, dan verschijnt hij hier.'
+        : 'Nog niets uitgespeeld. Zet je een game op Uitgespeeld, dan komt de datum er vanzelf bij.'), ...missing);
   }
   const max = Math.max(...byYear.values());
   const rows = [...byYear.entries()].sort((a, b) => b[0] - a[0]).map(([y, n]) => {
@@ -136,7 +155,7 @@ function yearCard({ all }) {
       h('span', { class: 'gb-an-n' }, h('strong', {}, String(n))));
   });
   return card('Uitgespeeld per jaar', h('div', { class: 'gb-an-rows' }, rows),
-    noDate ? h('p', { class: 'gb-an-note' }, `${games(noDate)} uitgespeeld zonder datum.`) : null);
+    ...missing);
 }
 
 /* ---------- Per platform ---------- */
@@ -215,14 +234,21 @@ function sectionCard({ all, jump }) {
 
 /* ---------- Scores ---------- */
 
-function scoreCard({ all, scoreOf, scoreBadge, openDetail, compare }) {
-  const avg = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
-  const scored = all.map((g) => [g, scoreOf(g)]).filter(([, s]) => s);
+const validScore = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 1 && n <= 100;
+const avg = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
+
+export function scoreStats(all, scoreOf) {
+  const active = all.filter((g) => !g.deleted);
+  const scored = active.map((g) => [g, scoreOf(g)]).filter(([, s]) => validScore(s));
   const doneScores = scored.filter(([g]) => g.status === 'done').map(([, s]) => s);
-  const rated = all.filter((g) => g.rating > 0);
-  // Verschil met de Metascore: alleen games met allebei een score
-  const diffs = rated.map((g) => [g.rating, scoreOf(g)]).filter(([, s]) => s).map(([r, s]) => r - s);
-  const diff = avg(diffs);
+  const rated = active.filter((g) => validScore(g.rating));
+  const diffs = rated.map((g) => [g.rating, scoreOf(g)]).filter(([, s]) => validScore(s)).map(([r, s]) => r - s);
+  return { scored, doneScores, rated, diffs, total: active.length, doneTotal: active.filter((g) => g.status === 'done').length,
+    average: avg(scored.map(([, s]) => s)), doneAverage: avg(doneScores), ownAverage: avg(rated.map((g) => g.rating)), diff: avg(diffs) };
+}
+
+function scoreCard({ all, scoreOf, scoreBadge, openDetail, compare }) {
+  const { scored, doneScores, rated, diffs, total, doneTotal, average, doneAverage, ownAverage, diff } = scoreStats(all, scoreOf);
   const signed = (n) => (n == null ? null : n === 0 ? '0' : `${n > 0 ? '+' : '−'}${Math.abs(n)}`);
 
   const tile = (value, label) => h('div', { class: 'gb-an-tile' },
@@ -233,11 +259,11 @@ function scoreCard({ all, scoreOf, scoreBadge, openDetail, compare }) {
 
   return card('Scores',
     h('div', { class: 'gb-an-tiles' },
-      tile(avg(scored.map(([, s]) => s)), `gemiddelde score (${scored.length} games)`),
-      tile(avg(doneScores), 'gemiddeld van wat je uitspeelde'),
-      tile(avg(rated.map((g) => g.rating)), `jouw gemiddelde beoordeling (${rated.length} games)`),
-      tile(signed(diff), diffs.length
-        ? `jij t.o.v. de Metascore (${diffs.length} games)` : 'jij t.o.v. de Metascore')),
+      tile(average, `gemiddelde score (${scored.length} van ${total} games)`),
+      tile(doneAverage, `uitgespeeld met score (${doneScores.length} van ${doneTotal} games)`),
+      tile(ownAverage, `jouw gemiddelde beoordeling (${rated.length} van ${total} games)`),
+      tile(signed(diff), `jij t.o.v. referentiescore (${diffs.length} games)`)),
+    h('p', { class: 'gb-an-note' }, 'Referentiescore: handmatige Metascore, anders opgehaalde Metascore of GameRankings. Ontbrekende of ongeldige scores tellen niet mee in gemiddelden.'),
     top.length
       ? h('div', { class: 'gb-an-top' },
         h('h4', { class: 'gb-an-subhead' }, 'Hoogst scorend in je backlog'),

@@ -37,7 +37,7 @@ import { openSeriesImport } from './series-dialog.js';
 import { attachSuggestions } from './suggest.js';
 import { renderCheck, countIssues, resetCheckSession, parseScore } from './check.js';
 import { clearSeriesCheck } from './series-check.js';
-import { renderAnalysis } from './analysis.js';
+import { renderAnalysis, finishedYear } from './analysis.js';
 import { splitSeedVersions, relatedIndex, linkKey } from './versions.js';
 import { startEnrich, stopEnrich, onProgress, progress, toStored, notFound, putInfo, infoChanged, bestCandidate } from './enrich.js';
 
@@ -103,7 +103,7 @@ loadPrefs();
 const collator = new Intl.Collator('nl', { numeric: true, sensitivity: 'base' });
 const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort(collator.compare);
 const dateFmt = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' });
-const formatDate = (s) => (s ? dateFmt.format(new Date(`${s}T12:00:00`)) : '');
+const formatDate = (s) => finishedYear(s) !== null ? dateFmt.format(new Date(`${s}T12:00:00`)) : (s ? 'Ongeldige datum' : '');
 const uniqYears = (arr) => [...new Set(arr.map(Number).filter(isYear))].sort((a, b) => a - b);
 
 /* ---------- Jaar en platform uit de titel halen ---------- */

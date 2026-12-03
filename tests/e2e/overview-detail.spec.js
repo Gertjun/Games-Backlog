@@ -8,9 +8,9 @@ const seed = [
   ['modern', 'Testserie', 'Testspel Beta', ['Switch'], 'playing'],
   ['retro', 'Andere serie', 'Testspel Gamma', ['PS5'], 'backlog'],
 ];
-async function setup(page) {
+async function setup(page, fixture = seed) {
   await page.route('**/js/seed.js', route => route.fulfill({
-    contentType: 'application/javascript', body: 'export const SEED = ' + JSON.stringify(seed) + ';',
+    contentType: 'application/javascript', body: 'export const SEED = ' + JSON.stringify(fixture) + ';',
   }));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1:4173\/)/, route => route.abort());
   await page.addInitScript(() => localStorage.setItem('games-backlog:bio-offer-dismissed', '1'));
@@ -75,7 +75,9 @@ test('WP6.7–8: status via lijst en detail, ontbrekende metadata en versleuteld
   await page.keyboard.press('Enter');
   const done = detail.getByRole('button', { name: 'Status: Uitgespeeld. Tik voor Backlog', exact: true });
   await expect(done).toBeFocused();
-  await expect(detail.locator('.gb-d-tile').filter({ has: done }).locator('.gb-d-note').last()).toContainText('Uitgespeeld');
+  const dateNote = detail.locator('.gb-d-tile').filter({ has: page.getByRole('button', { name: 'Status: Uitgespeeld. Tik voor Backlog', exact: true }) }).getByText(/^Uitgespeeld \d/);
+  await expect(dateNote).toBeVisible();
+  const savedDate = await dateNote.textContent();
   await detail.getByRole('button', { name: 'Terug', exact: true }).click();
   await expect(detail).toBeHidden();
   await expect(opener).toBeFocused();
@@ -88,5 +90,19 @@ test('WP6.7–8: status via lijst en detail, ontbrekende metadata en versleuteld
   await unlock.getByRole('button', { name: 'Ontgrendelen', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Testspel Alfa: Uitgespeeld. Tik voor Backlog', exact: true })).toBeVisible();
   await opener.click();
-  await expect(detail.locator('.gb-d-tile').filter({ has: done }).locator('.gb-d-note').last()).toContainText('Uitgespeeld');
+  await expect(dateNote).toHaveText(savedDate);
+});
+
+test('WP6.9: analyse toont ontbrekende datums en scores zonder fictieve waarden', async ({ page }) => {
+  await setup(page, [
+    ['modern', 'Testserie', 'Testspel Datumloos', ['PS5'], 'done'],
+    ['modern', 'Testserie', 'Testspel Zonder score', ['Switch'], 'backlog'],
+  ]);
+  await page.getByRole('button', { name: 'Analyse', exact: true }).click();
+  const year = page.getByRole('region', { name: 'Uitgespeeld per jaar', exact: true });
+  await expect(year.getByText('1 game uitgespeeld zonder datum.', { exact: true })).toBeVisible();
+  await expect(year.locator('.gb-an-year')).toHaveCount(0);
+  const scores = page.getByRole('region', { name: 'Scores', exact: true });
+  await expect(scores.getByText('gemiddelde score (0 van 2 games)', { exact: true })).toBeVisible();
+  await expect(scores.locator('.gb-an-tile').filter({ hasText: 'gemiddelde score (0 van 2 games)' }).locator('strong')).toHaveText('–');
 });
