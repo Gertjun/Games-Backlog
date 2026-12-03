@@ -28,7 +28,8 @@ test.use({ serviceWorkers: 'allow' });
 test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities', async ({ page, context, browserName }) => {
   test.setTimeout(90000);
   const dir = await mkdtemp(join(process.cwd(), '.offline-fixture-'));
-  let fixture;
+  let fixture, failed = false;
+  page.setDefaultTimeout(15000);
   const password = 'synthetisch-testwachtwoord-2026';
   const title = 'Synthetisch offline spel';
   try {
@@ -40,6 +41,10 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
       });
     }
     await writeFile(join(dir, 'js', 'seed.js'), 'export const SEED = [];');
+    // Installeer op een lege, aparte pagina in dezelfde scope. De app-shell
+    // ziet dan vanaf de eerste eigen navigatie een stabiele controller, niet
+    // de statechange-race tijdens de allereerste installatie.
+    await writeFile(join(dir, 'test-install.html'), '<!doctype html><title>Synthetische SW-installatie</title>');
     fixture = await fixtureServer(dir);
     let externalRequests = 0;
     await context.route('**/*', route => {
@@ -75,6 +80,12 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
       }
     }, { browserName });
+    await page.goto(new URL('test-install.html', fixture.url).href);
+    await page.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); });
+    await expect.poll(() => page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      return Boolean(reg?.active?.state === 'activated' && navigator.serviceWorker.controller && !reg.installing && !reg.waiting);
+    }), { timeout: 30000, message: 'Eerste installatie volledig geactiveerd vóór app-start' }).toBe(true);
     await page.goto(fixture.url);
     // A missing precache asset prevents installation; fail with a bounded assertion.
     await expect.poll(() => page.evaluate(async () => {
@@ -83,6 +94,7 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     }), { timeout: 20000, message: 'Serviceworker actief en pagina gecontroleerd na volledige precache' }).toBe(true);
     const cachedSeed = await page.evaluate(async () => (await (await caches.match(new URL('js/seed.js', location.href))).text()));
     expect(cachedSeed).toBe('export const SEED = [];');
+    await expect(page.locator('#update-banner')).toBeHidden();
     const setup = page.locator('#form-setup-new');
     await setup.locator('input[name="password"][type="password"]').fill(password);
     await setup.locator('input[name="confirm"][type="password"]').fill(password);
@@ -91,14 +103,26 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     await page.getByRole('button', { name: 'Game toevoegen', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Game toevoegen', exact: true });
     await editor.getByLabel('Titel', { exact: true }).fill(title);
+    // De 350 ms-debounce kan tijdens een scroll/klik de formulierhoogte
+    // veranderen. Wacht op de echte suggestie vóór de rest van de bediening.
+    // Kies hem niet: de achtergrondverrijking blijft het te toetsen pad.
+    await expect(editor.getByRole('option', { name: /Synthetisch offline spel/ })).toBeVisible({ timeout: 15000 });
     await editor.getByLabel('Platforms (komma-gescheiden)', { exact: true }).fill('PS5');
     await editor.getByLabel('Notities', { exact: true }).fill('Synthetische offline notitie');
-    await editor.getByRole('button', { name: 'Opslaan', exact: true }).click();
-    await expect(editor).toBeHidden();
+    expect(await editor.locator('form').evaluate(form => ({
+      valid: form.checkValidity(), title: form.elements.title.value,
+      platforms: form.elements.platforms.value, notes: form.elements.notes.value
+    }))).toEqual({ valid: true, title, platforms: 'PS5', notes: 'Synthetische offline notitie' });
+    const save = editor.getByRole('button', { name: 'Opslaan', exact: true });
+    await save.scrollIntoViewIfNeeded();
+    await expect(save).toBeVisible();
+    await save.click();
+    await expect(editor).toBeHidden({ timeout: 15000 });
     // Wacht op daadwerkelijk opgeslagen score in Overzicht, niet alleen
     // in het tijdelijke detailscherm.
     await expect(page.locator('.gb-score[aria-label="Metascore 83"]')).toBeVisible({ timeout: 30000 });
     expect(externalRequests).toBeGreaterThan(0);
+    await expect(page.locator('#update-banner')).toBeHidden();
     await page.getByRole('button', { name: 'Vergrendelen', exact: true }).click();
     await expect(page.locator('#screen-lock')).toBeVisible();
     const countBefore = externalRequests;
@@ -136,10 +160,22 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     await unlock.getByRole('button', { name: 'Ontgrendelen', exact: true }).click();
     await expect(page.getByRole('button', { name: title + ': Bezig. Tik voor Uitgespeeld', exact: true })).toBeVisible();
     expect(externalRequests).toBe(countBefore);
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
-    await context.setOffline(false);
-    await page.close();
-    await fixture?.stop();
-    await rm(dir, { recursive: true, force: true });
+    const cleanupErrors = [];
+    // WebKit was nooit native offline. Een al gesloten context kan de
+    // oorspronkelijke fout niet vervangen; server en tempmap altijd opruimen.
+    if (browserName !== 'webkit' && !page.isClosed()) {
+      try { await context.setOffline(false); } catch (e) { cleanupErrors.push(e); }
+    }
+    try { if (!page.isClosed()) await page.close(); } catch (e) { cleanupErrors.push(e); }
+    try { await fixture?.stop(); } catch (e) { cleanupErrors.push(e); }
+    try { await rm(dir, { recursive: true, force: true }); } catch (e) { cleanupErrors.push(e); }
+    if (cleanupErrors.length) {
+      if (!failed) throw new AggregateError(cleanupErrors, 'Offline fixture cleanup failed');
+      console.warn('Cleanup na oorspronkelijke offlineproeffout:', cleanupErrors.map(e => e.message));
+    }
   }
 });
