@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.4.0",
+  "coreVersion": "1.6.0",
   "releaseStatus": "released",
   "source": {
     "repository": "Gertjun/PWA-Core",
-    "ref": "main",
-    "commit": "33c9b185c1cbd39e44a544ceea9d18b86b39eca1"
+    "ref": "feature/pwa-improvement-phase-2",
+    "commit": "9639c86e3e8edf694ed2763ddd1f2e20ebd05618"
   },
   "allowlist": [
     "css/base.css",
@@ -31,7 +31,7 @@
     "js/core/vault.js"
   ],
   "checksums": {
-    "css/base.css": "21a3052425da238051b1fb9e43733c18f2c83c2de2331f9509bdbadbbaa1704a",
+    "css/base.css": "8d891b72b07652a55ba4b97f655f34e2e975a20ab2e69c5181de493b36c557d4",
     "js/core/biometric-factory.js": "37bb12303c302684a9321293d2755676a02066fcf569828586cbe1ae9a3eea3d",
     "js/core/biometric.js": "e6198102ac261cfb1455124d8782ad33fd0ca7de047b1ed9ee5af077ad0623a4",
     "js/core/crypto.js": "b919c15e021232ce20b0710b1818c87664d6acc794b9d95baf4f14664b7e636f",
@@ -46,11 +46,11 @@
     "js/core/records.js": "2ca462be79cb967dffffad39df80cfe79ec33133b9b14dd79a6d1c1ecfb6f1cf",
     "js/core/session-lock-factory.js": "991157d938a11860881426871d6e1e818e75fe870b27f2884cd080bc9e0f9398",
     "js/core/session-lock.js": "991a810532b1b9f8b73324d36818805a918b81e7ab552583970af15e6cb1f6d1",
-    "js/core/shell.js": "408bdbc18dc6a33119b883dedad20e7f26ce4b6de7d9941cafe095722f4d69e1",
-    "js/core/sync-factory.js": "3ee86ab79c0ebc87f0d43d3c4789bee1dddc6f2f00f6999dcad28a484c36f17c",
+    "js/core/shell.js": "6fdce403fc46b01b78fa68148315201e9864f9c9de68dc6913c4fc108b875f87",
+    "js/core/sync-factory.js": "22aa3919a80309bbe224771b9636cd6c09ebf1f279f125fadd768ad2f45a4765",
     "js/core/sync.js": "edc71b8447bc556a569cdf324673f36a4937c048bf83bdac8c77cf61526c76d4",
-    "js/core/ui.js": "798f2da581b01e48741edaff9751e82df14a6445551dc8d40ac9762559869721",
-    "js/core/vault-factory.js": "e6ca8588adf12638725de9b8700fa77f0969341fd598df2b1eee657316a1e8b4",
-    "js/core/vault.js": "432633c62603f6981d56e8950b9bdfe12ad2cf832a303303a4949eeeb50a58a4"
+    "js/core/ui.js": "97f166fc6887d3fb2b6f1d46c84fbf21e92a04cc98216100cd167080608bb45f",
+    "js/core/vault-factory.js": "d65d0157444e826c144794d9e2cf5453cb2d341f9c2c9766673d9f0c8a5810c9",
+    "js/core/vault.js": "0b8c6c9a01dcfbc3fa90cbeda05e4ba2f30be94a08a878ee734dd96ac4f0dd1d"
   }
 }

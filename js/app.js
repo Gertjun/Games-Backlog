@@ -25,6 +25,7 @@
 
 import { h, today } from './core/dom.js';
 import { APP } from './config.js';
+import { getMutationTimestamp } from './payload-validation.js';
 import { dropdown } from './dropdown.js';
 import { newRecord, alive, findById, updateById, removeById, mergeCollections } from './core/records.js';
 import { SEED } from './seed.js';
@@ -153,6 +154,7 @@ function withTitleInfo(g, known) {
 
 export const app = {
   schemaVersion: SCHEMA,
+  getMutationTimestamp,
 
   // Schermen in de navigatie van de schil (core/nav.js); Instellingen komt er vanzelf bij.
   screens: [
@@ -238,8 +240,10 @@ export const app = {
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const focusGame = active?.dataset.gameId;
     const focusKind = active?.dataset.gameAction;
-    const all = alive(ctx.data.games);
-    infoById = new Map(alive(ctx.data.gameInfo).map((r) => [r.id, r]));
+    // Eén defensieve snapshot per render; geen extra kopie voor de metadata.
+    const data = ctx.data;
+    const all = alive(data.games);
+    infoById = new Map(alive(data.gameInfo).map((r) => [r.id, r]));
     relatedById = relatedIndex(all);
     // Wisselen van scherm: de schil tekent opnieuw; een lopende controle begint dan opnieuw.
     if (lastScreen !== ctx.screen) {

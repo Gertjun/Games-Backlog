@@ -9,6 +9,7 @@ import * as sessionLock from './session-lock.js';
 import { SYSTEM_KEY, mergeSyncStates } from './deletions.js';
 import * as bio from './biometric.js';
 import { syncNow, UpdateRequiredError } from './sync.js';
+import { describeSync, resolveMutationTimestamp } from './sync-factory.js';
 import { createClient } from './github.js';
 import { createNav } from './nav.js';
 import * as pairUi from './pairing-ui.js';
@@ -40,6 +41,10 @@ let sessionLockHandle = null;
 let locking = false;
 let syncPromise = null;
 let syncController = null;
+let syncInProgress = false;
+let syncFailure = null;
+let syncConnectionChanging = false;
+let syncDialog = null;
 let storageConflict = false;
 let storageConflictExternalValues = new Map();
 const busyOperations = new Set();
@@ -106,7 +111,6 @@ async function handleExternalStorageChange(storageKey, externalValue) {
   storageConflict = true;
   storageConflictExternalValues = new Map([[storageKey, externalValue]]);
   locking = true;
-  syncController?.abort();
   syncController?.abort();
   clearTimeout(idleTimer);
   clearTimeout(syncTimer);
@@ -234,6 +238,7 @@ async function applyUpdate(mutator) {
   } catch (err) {
     console.error('Opslaan mislukt:', err?.name || 'Error');
     toast(`Opslaan mislukt: ${err.message}`, 'error');
+    updateSyncIndicator();
     if (vault.getStorageStatus().pending) showStorageNotice(err);
     throw err;
   }
@@ -654,11 +659,37 @@ function handleIncomingPairLink() {
 // ---------- Vergrendelen / ontgrendelen ----------
 
 function showLock() {
+  closeSyncDetails();
+  $('#btn-invalid-payload-export')?.remove();
   const enrolled = bio.isEnrolled();
   $('#btn-bio-unlock').hidden = !enrolled;
   $('#lock-divider').hidden = !enrolled;
   showError('#lock-error', '');
   showScreen('lock');
+}
+
+function showPayloadRecovery() {
+  if (!vault.hasPayloadValidator() || vault.isUnlocked()) return;
+  let button = $('#btn-invalid-payload-export');
+  if (!button) {
+    button = h('button', { id: 'btn-invalid-payload-export', type: 'button', class: 'btn btn-primary' }, 'Versleutelde herstelkopie downloaden');
+    $('#lock-error').after(button);
+  }
+  button.hidden = false;
+  button.onclick = async () => {
+    const form = $('#form-unlock');
+    const { password } = formValues(form);
+    if (!password) { showError('#lock-error', 'Vul je kluiswachtwoord in om de herstelkopie te downloaden.'); return; }
+    button.disabled = true;
+    try {
+      const envelope = await vault.exportInvalidLocalEnvelope(password);
+      await saveFile(`${APP.storagePrefix}-recovery-${today()}.json`, JSON.stringify(envelope, null, 2));
+      form.reset();
+      showError('#lock-error', 'Versleutelde herstelkopie aangeboden. De oorspronkelijke kluis blijft ongewijzigd.');
+    } catch (error) {
+      showError('#lock-error', error.message || 'Herstelkopie niet beschikbaar.');
+    } finally { button.disabled = false; }
+  };
 }
 
 function wireLock() {
@@ -679,6 +710,7 @@ function wireLock() {
       }
     }).catch((err) => {
       if (!$('#btn-storage-retry')) showError('#lock-error', err.message);
+      if (err instanceof vault.PayloadValidationError) showPayloadRecovery();
     });
   });
 
@@ -708,7 +740,8 @@ async function biometricUnlock({ auto = false } = {}) {
     });
   } catch (err) {
     const quiet = auto && (err?.name === 'NotAllowedError' || err?.name === 'AbortError');
-    if (!quiet) showError('#lock-error', bioMessage(err));
+    if (!quiet) showError('#lock-error', err instanceof vault.PayloadValidationError ? err.message : bioMessage(err));
+    if (err instanceof vault.PayloadValidationError) showPayloadRecovery();
   } finally {
     bioBusy = false;
   }
@@ -741,6 +774,7 @@ async function afterUnlock({ skipSync = false, preferExistingPasskey = false } =
   }
 
   settings = (await vault.getDeviceSettings()) ?? { github: null, autoSync: true };
+  syncFailure = null;
   showScreen('app');
   hideNotice();
   render();
@@ -857,30 +891,108 @@ function resetIdle() {
 
 const isSyncConfigured = () => !!settings?.github?.token;
 
-function setSyncState(state, label) {
-  const btn = $('#btn-sync');
-  btn.dataset.state = state;
-  btn.title = label;
-  btn.setAttribute('aria-label', `Synchroniseren: ${label}`);
-  $('#sync-status').textContent = label;
-  setText('#sum-sync', state === 'off' ? 'Niet ingesteld' : label);
+const SYNC_LABELS = {
+  off: 'Synchronisatie niet ingesteld',
+  blocked: 'Gepauzeerd: werk de app bij',
+  'storage-error': 'Lokale opslag niet bevestigd',
+  offline: 'Offline',
+  syncing: 'Bezig met synchroniseren…',
+  pending: 'Wijzigingen nog niet gesynchroniseerd',
+  unconfirmed: 'Nog geen synchronisatie bevestigd',
+  ok: 'Gesynchroniseerd',
+};
+
+function currentSyncStatus() {
+  const snapshot = describeSync({
+    configured: isSyncConfigured(), online: navigator.onLine, blocked, syncing: syncInProgress,
+    failed: !!syncFailure, meta: vault.getSyncMeta(), storage: vault.getStorageStatus(),
+  });
+  const label = snapshot.state === 'error' ? syncFailure : SYNC_LABELS[snapshot.state];
+  return { ...snapshot, label };
 }
 
 function updateSyncIndicator() {
-  if (!vault.isUnlocked()) return;
-  if (!isSyncConfigured()) return setSyncState('off', 'Synchronisatie niet ingesteld');
-  if (blocked) return setSyncState('error', 'Gepauzeerd: werk de app bij');
-  const meta = vault.getSyncMeta();
-  if (meta.dirty) {
-    return setSyncState('pending', navigator.onLine
-      ? 'Wijzigingen nog niet gesynchroniseerd'
-      : 'Offline: wordt later gesynchroniseerd');
+  if (!vault.isUnlocked() || locking) return;
+  const status = currentSyncStatus();
+  const btn = $('#btn-sync');
+  const colors = {
+    blocked: 'error', 'storage-error': 'error', offline: status.dirty ? 'pending' : 'off',
+    unconfirmed: 'off',
+  };
+  btn.dataset.state = colors[status.state] ?? status.state;
+  const label = status.state === 'ok'
+    ? `${status.label} ${formatWhen(status.lastSyncAt)}` : status.label;
+  btn.title = label;
+  btn.setAttribute('aria-label', APP.syncDetails === true
+    ? `Synchronisatiedetails: ${label}` : `Synchroniseren: ${label}`);
+  $('#sync-status').textContent = label;
+  setText('#sum-sync', status.state === 'off' ? 'Niet ingesteld' : label);
+  if (syncDialog?.dialog.open) fillSyncDetails(status);
+}
+
+function showTimestamp(host, value) {
+  if (value === null) {
+    host.textContent = 'Onbekend';
+    return;
   }
-  setSyncState('ok', meta.lastSyncAt ? `Gesynchroniseerd ${formatWhen(meta.lastSyncAt)}` : 'Gesynchroniseerd');
+  const time = new Date(value);
+  host.replaceChildren(h('time', { datetime: time.toISOString() },
+    time.toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'medium' })));
+}
+
+function fillSyncDetails(status) {
+  const { phase, confirmed, changed, local, action } = syncDialog;
+  if (phase.textContent !== status.label) phase.textContent = status.label;
+  showTimestamp(confirmed, status.lastSyncAt);
+  if (changed) showTimestamp(changed, resolveMutationTimestamp(app.getMutationTimestamp, vault.getData()));
+  local.textContent = status.pendingStorage ? 'Lokale opslag nog niet bevestigd'
+    : status.dirty ? 'Lokale wijzigingen wachten op synchronisatie' : 'Geen openstaande lokale wijzigingen';
+  action.textContent = status.state === 'off' ? 'Synchronisatie instellen' : 'Nu synchroniseren';
+  const unavailable = syncConnectionChanging || ['syncing', 'offline', 'blocked', 'storage-error'].includes(status.state);
+  action.setAttribute('aria-disabled', String(unavailable && status.state !== 'off'));
+}
+
+function closeSyncDetails() {
+  if (!syncDialog) return;
+  syncDialog.dialog.close();
+  syncDialog.dialog.remove();
+  syncDialog = null;
+}
+
+function openSyncDetails() {
+  if (!vault.isUnlocked() || locking || syncDialog) return;
+  const phase = h('p', { role: 'status' });
+  const confirmed = h('dd');
+  const changed = typeof app.getMutationTimestamp === 'function' ? h('dd') : null;
+  const local = h('p', { class: 'hint' });
+  const action = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => {
+    if (action.getAttribute('aria-disabled') === 'true') return;
+    if (isSyncConfigured()) runSync({ quiet: false });
+    else {
+      closeSyncDetails();
+      openSettings('sync');
+    }
+  } });
+  const close = h('button', { type: 'button', class: 'btn btn-ghost', autofocus: true, onClick: closeSyncDetails }, 'Sluiten');
+  const dialog = h('dialog', { class: 'sheet', id: 'dlg-core-sync-details', 'aria-labelledby': 'core-sync-title' },
+    h('header', { class: 'sheet-header' }, h('h2', { id: 'core-sync-title' }, 'Synchronisatie')),
+    h('div', { class: 'sheet-body' },
+      phase,
+      h('dl', {}, h('dt', {}, 'Laatst bevestigd'), confirmed,
+        changed && h('dt', {}, 'Laatste bekende gegevensmutatie'), changed),
+      local,
+      h('div', { class: 'button-row' }, action, close)));
+  dialog.addEventListener('close', () => {
+    if (syncDialog?.dialog === dialog) closeSyncDetails();
+  });
+  syncDialog = { dialog, phase, confirmed, changed, local, action };
+  fillSyncDetails(currentSyncStatus());
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 function runSync(options = {}) {
-  if (locking || !vault.isUnlocked()) return Promise.resolve();
+  if (locking || syncConnectionChanging || !vault.isUnlocked()) return Promise.resolve();
   if (syncPromise) return syncPromise;
   syncController = new AbortController();
   const operation = performSync({ ...options, signal: syncController.signal });
@@ -893,8 +1005,15 @@ function runSync(options = {}) {
   });
 }
 
+function syncErrorLabel(error) {
+  if (error?.name === 'StorageWriteError') return 'Lokale opslag niet bevestigd';
+  if (error?.name === 'ConflictError') return 'Gelijktijdige wijziging. Probeer opnieuw.';
+  if (error?.name === 'PayloadValidationError') return 'Gegevens afgewezen. Controleer de kluis of back-up.';
+  if (error?.status === 401 || error?.status === 403) return 'Geen toegang tot GitHub. Controleer de verbinding.';
+  return 'Synchronisatie mislukt. Controleer de verbinding en probeer opnieuw.';
+}
+
 async function performSync({ quiet = false, signal } = {}) {
-  if (!vault.isUnlocked()) return;
   if (!isSyncConfigured()) {
     if (!quiet) openSettings('sync');
     return;
@@ -910,25 +1029,33 @@ async function performSync({ quiet = false, signal } = {}) {
   }
   clearTimeout(syncTimer);
   lastSyncAttempt = Date.now();
-  setSyncState('syncing', 'Bezig met synchroniseren…');
+  syncInProgress = true;
+  updateSyncIndicator();
   try {
     const result = await syncNow({
       settings: settings.github, merge: app.merge, migrate: app.migrate, schemaVersion: SCHEMA_VERSION, signal,
     });
-    if (!vault.isUnlocked() || locking) return;
+    if (!vault.isUnlocked() || locking || signal.aborted) return;
+    syncFailure = null;
     if (result === 'downloaded' || result === 'merged') render();
-    updateSyncIndicator();
     renderSyncDevices();
-    if (!quiet) toast(SYNC_MESSAGES[result], 'ok');
+    if (vault.getSyncMeta().dirty) {
+      scheduleSync();
+      if (!quiet) toast('Lokale wijzigingen wachten nog op synchronisatie.');
+    } else if (!quiet) {
+      toast(SYNC_MESSAGES[result], 'ok');
+    }
   } catch (err) {
-    if (!vault.isUnlocked() || locking) return;
+    if (!vault.isUnlocked() || locking || signal.aborted) return;
     if (err instanceof UpdateRequiredError) {
       showUpdateRequired();
       return;
     }
-    console.error(err);
-    setSyncState('error', `Sync mislukt: ${err.message}`);
-    if (!quiet) toast(err.message, 'error');
+    syncFailure = syncErrorLabel(err);
+    if (!quiet) toast(syncFailure, 'error');
+  } finally {
+    syncInProgress = false;
+    updateSyncIndicator();
   }
 }
 
@@ -941,7 +1068,12 @@ function scheduleSync() {
 // ---------- App-balk ----------
 
 function wireAppBar() {
-  $('#btn-sync').addEventListener('click', () => runSync({ quiet: false }));
+  const syncButton = $('#btn-sync');
+  if (APP.syncDetails === true) syncButton.setAttribute('aria-haspopup', 'dialog');
+  syncButton.addEventListener('click', () => {
+    if (APP.syncDetails === true) openSyncDetails();
+    else runSync({ quiet: false });
+  });
   $('#btn-lock').addEventListener('click', lockNow);
   // Elke knop met data-open-settings opent de instellingen (tandwiel in de
   // balk, of een knop in de navigatie van de app).
@@ -1168,6 +1300,28 @@ async function checkForUpdate(button) {
   }).catch(() => toast('Controleren op updates is mislukt.', 'error'));
 }
 
+async function saveSyncConnection(github, autoSync) {
+  if (syncConnectionChanging) throw new Error('Synchronisatie-instellingen worden bijgewerkt.');
+  syncConnectionChanging = true;
+  try {
+    clearTimeout(syncTimer);
+    syncController?.abort();
+    if (syncPromise) await syncPromise;
+    if (locking || !vault.isUnlocked()) return false;
+    const previous = settings.github;
+    const moved = ['owner', 'repo', 'branch', 'path'].some((key) => previous?.[key] !== github?.[key]);
+    if (moved) vault.updateSyncMeta({ sha: null, dirty: true, lastSyncAt: null });
+    const next = { ...settings, github, autoSync };
+    await vault.setDeviceSettings(next);
+    settings = next;
+    syncFailure = null;
+    return true;
+  } finally {
+    syncConnectionChanging = false;
+    updateSyncIndicator();
+  }
+}
+
 function wireSettings() {
   const dlg = settingsDialog();
   if (dlg) {
@@ -1195,23 +1349,18 @@ function wireSettings() {
     showError('#github-error', '');
     await withBusy(ghForm.querySelector('[type=submit]'), async () => {
       const info = await createClient(github).checkRepo();
-      const prev = settings.github;
-      const moved = !prev || prev.owner !== github.owner || prev.repo !== github.repo
-        || prev.branch !== github.branch || prev.path !== github.path;
-      settings = { ...settings, github, autoSync: ghForm.elements.autoSync.checked };
-      await vault.setDeviceSettings(settings);
-      if (moved) vault.updateSyncMeta({ sha: null, dirty: true });
+      if (!await saveSyncConnection(github, ghForm.elements.autoSync.checked)) return;
       fillSettings();
       if (!info.private) toast('Let op: deze repo is PUBLIEK. Je data is versleuteld, maar gebruik liever een private repo.', 'error');
       await runSync({ quiet: info.private === false });
     }).catch((err) => showError('#github-error', err.message));
   });
 
-  $('#btn-github-remove').addEventListener('click', async () => {
+  $('#btn-github-remove').addEventListener('click', (event) => {
     if (!window.confirm('Synchronisatie op dit apparaat uitzetten? Het bestand op GitHub blijft bestaan.')) return;
-    settings = { ...settings, github: null };
-    await vault.setDeviceSettings(settings);
-    fillSettings();
+    withBusy(event.currentTarget, async () => {
+      if (await saveSyncConnection(null, settings.autoSync)) fillSettings();
+    }).catch((err) => showError('#github-error', err.message));
   });
 
   $('#btn-sync-now').addEventListener('click', () => runSync({ quiet: false }));
@@ -1316,7 +1465,10 @@ function wireSettings() {
 
 // ---------- Levenscyclus & privacy ----------
 
-const cover = (on) => { $('#privacy-cover').hidden = !on; };
+function cover(on) {
+  if (on) closeSyncDetails();
+  $('#privacy-cover').hidden = !on;
+}
 
 function wireLifecycle() {
   document.addEventListener('visibilitychange', () => {

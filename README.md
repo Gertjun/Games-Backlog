@@ -17,7 +17,7 @@ Elk onderwerp staat op één plek (D13).
 
 ## Stand
 
-Bijgewerkt: 3 december 2026 · hoofdversie 1.35.0, Core v1.4.0. Fase 6 van het PWA Improvement Program is gestart op een conceptbranch; geen nieuwe release. Zie [technische werkpakketmatrix](docs/PWA-FASE-6.md). W13 eerste waarschuwing voorbereid; CI en resterende routes nog te verifiëren. W17 fysieke QR-proef, W20 UI-audit en W16 historische changelog blijven open. Opslagprefix, datapad, schema 9, passkeys en Core-pin blijven ongewijzigd.
+Bijgewerkt: 3 december 2026 · gepubliceerde basis 1.35.0/Core 1.4.0, ontwikkelkandidaat 1.36.0/Core 1.6.0 in [PR #18](https://github.com/Gertjun/Games-Backlog/pull/18). [CI #59](https://github.com/Gertjun/Games-Backlog/actions/runs/47079852945) op 9faaa20b58cb831c24b5c406210194f776bf2947: 96/96 Node, 24/24 functionele en 2/2 vergelijkende browserproeven groen; prestatiereview open. Core-adoptie met structurele validator en syncdetails, nieuw CI-bewijs vereist. Schema 9 en opslagidentiteit ongewijzigd. WP6.10 historieontwerp afzonderlijk te beoordelen. Zie [technische werkpakketmatrix](docs/PWA-FASE-6.md). Praktijkgebruik na publicatie; geen nieuwe release.
 
 ## Synchronisatie instellen
 

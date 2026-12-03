@@ -33,3 +33,59 @@ export function emptyState(title, text, action) {
 export function card(title, ...children) {
   return h('section', { class: 'card card-pad' }, title ? h('h2', { class: 'card-title' }, title) : null, ...children);
 }
+
+/** Korte toestand met zichtbare tekst. Gebruik een blijvende host voor updates. */
+export function contentStatus(state, text) {
+  return h('p', {
+    class: state === 'error' ? 'pwa-status-error' : 'hint',
+    role: state === 'error' ? 'alert' : 'status',
+  }, text);
+}
+
+/**
+ * Grafiekkaart met een mobiele vergrotingsdialoog. Render ontvangt een nieuwe
+ * host en bepaalt zelf grafiek, beschrijving, eenheid en gegevenspresentatie.
+ */
+export function chartCard({ title, render, privateMode = false }) {
+  const plot = h('div', { class: 'pwa-chart-plot' });
+  const button = h('button', {
+    class: 'btn btn-ghost', type: 'button', 'aria-haspopup': 'dialog',
+    onClick: open,
+  }, 'Grafiek vergroten');
+  const element = card(title, plot, h('div', { class: 'button-row' }, button));
+  element.classList.add('pwa-visual', 'pwa-chart');
+  let dialog = null;
+
+  function open() {
+    if (dialog || privateMode) return;
+    const expanded = h('div', { class: 'pwa-chart-plot' });
+    render(expanded, { expanded: true });
+    const close = h('button', { type: 'button', class: 'btn btn-ghost', autofocus: true,
+      onClick: () => dialog?.close() }, 'Sluiten');
+    const opened = h('dialog', { class: 'sheet', 'aria-label': title },
+      h('div', { class: 'sheet-body' }, h('h2', {}, title), expanded, close));
+    opened.addEventListener('close', () => {
+      opened.remove();
+      if (dialog === opened) dialog = null;
+    });
+    element.append(opened);
+    dialog = opened;
+    opened.showModal();
+  }
+
+  function setPrivate(value) {
+    privateMode = !!value;
+    if (dialog) {
+      dialog.close();
+      dialog.remove();
+      dialog = null;
+    }
+    plot.replaceChildren();
+    button.hidden = privateMode;
+    if (privateMode) plot.append(contentStatus('empty', 'Grafiek verborgen in privacymodus.'));
+    else render(plot, { expanded: false });
+  }
+
+  setPrivate(privateMode);
+  return { element, setPrivate };
+}
