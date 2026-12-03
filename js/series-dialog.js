@@ -12,10 +12,8 @@ import { h } from './core/dom.js';
 import { alive, newRecord } from './core/records.js';
 import { platformIcon, platformKey } from './platforms.js';
 import { putInfo } from './enrich.js';
+import { possibleDuplicates, confirmDuplicateBatch } from './duplicates.js';
 import { searchSeries, loadSeriesGames, cleanSeriesName, sectionFor, matchGroup } from './series.js';
-
-const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
-  .replace(/\([^)]*\)/g, '').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 export function openSeriesImport(ctx, { onDone } = {}) {
   document.querySelector('dialog.gb-series')?.close();
@@ -99,12 +97,12 @@ export function openSeriesImport(ctx, { onDone } = {}) {
     }
 
     const mine = alive(ctx.data.games);
-    const have = new Set(mine.map((g) => norm(g.title)));
     const groups = [...new Set(mine.map((g) => g.group?.trim()).filter(Boolean))];
-    const rows = games.map((g) => ({
-      ...g, owned: have.has(norm(g.title)), on: !have.has(norm(g.title)),
-      platforms: new Set(g.platform ? [g.platform] : []),
-    }));
+    const rows = games.map((g) => {
+      const platforms = new Set(g.platform ? [g.platform] : []);
+      const owned = possibleDuplicates(mine, { title: g.title, platforms: [...platforms] }).length > 0;
+      return { ...g, on: !owned, platforms };
+    });
 
     const nameInput = h('input', {
       type: 'text', value: matchGroup(cleanSeriesName(series.label), groups), required: true,
@@ -117,6 +115,12 @@ export function openSeriesImport(ctx, { onDone } = {}) {
       addBtn.disabled = !n;
     };
     const list = h('ul', { class: 'card gb-series-games' }, rows.map((r) => {
+      const warning = h('span', { role: 'status' });
+      const updateWarning = () => {
+        warning.textContent = possibleDuplicates(ctx.data.games, { title: r.title, platforms: [...r.platforms] }).length
+          ? ' · mogelijk dubbel op gekozen platform' : '';
+      };
+      updateWarning();
       const box = h('input', {
         type: 'checkbox', checked: r.on, 'aria-label': r.title,
         onChange: () => { r.on = box.checked; updateCount(); },
@@ -132,6 +136,7 @@ export function openSeriesImport(ctx, { onDone } = {}) {
             onClick: () => {
               if (r.platforms.has(p)) r.platforms.delete(p); else r.platforms.add(p);
               tag.setAttribute('aria-pressed', String(r.platforms.has(p)));
+              updateWarning();
             },
           }, platformIcon(p), p);
           return tag;
@@ -141,7 +146,7 @@ export function openSeriesImport(ctx, { onDone } = {}) {
           h('span', { class: 'gb-series-gtitle' }, r.title),
           h('span', { class: 'gb-series-gmeta muted' },
             r.year ? String(r.year) : 'jaar onbekend',
-            r.owned ? ' · staat al in je lijst' : '')),
+            warning)),
         tags);
     }));
     const setAll = (on) => {
@@ -170,6 +175,8 @@ export function openSeriesImport(ctx, { onDone } = {}) {
       const group = nameInput.value.trim();
       const chosen = rows.filter((r) => r.on);
       if (!group || !chosen.length) return;
+      const candidates = chosen.map((r) => ({ title: r.title, platforms: r.options.filter((p) => r.platforms.has(p)) }));
+      if (!confirmDuplicateBatch(ctx, candidates)) return;
       await ctx.update((d) => {
         for (const r of chosen) {
           const platforms = r.options.filter((p) => r.platforms.has(p));

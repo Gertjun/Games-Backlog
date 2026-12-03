@@ -20,6 +20,7 @@ const PRECACHE = [
   './js/main.js',
   './js/config.js',
   './js/app.js',
+  './js/duplicates.js',
   './js/seed.js',
   './js/platforms.js',
   './js/gameinfo.js',

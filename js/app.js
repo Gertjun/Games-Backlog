@@ -28,7 +28,8 @@ import { APP } from './config.js';
 import { dropdown } from './dropdown.js';
 import { newRecord, alive, findById, updateById, removeById, mergeCollections } from './core/records.js';
 import { SEED } from './seed.js';
-import { platformIcon, platformKey, platformRank } from './platforms.js';
+import { platformIcon, platformKey, platformRank, PLATFORM_ALIASES } from './platforms.js';
+import { possibleDuplicates } from './duplicates.js';
 import { findCandidates, findPage, lookupInput, loadCore, loadSummary, prefetch, candidateFrom, coreWikiUrl } from './gameinfo.js';
 import { applyCorrections } from './corrections.js';
 import { assignKnownSeries } from './series.js';
@@ -107,18 +108,6 @@ const uniqYears = (arr) => [...new Set(arr.map(Number).filter(isYear))].sort((a,
 /* ---------- Jaar en platform uit de titel halen ---------- */
 
 // Schrijfwijzen in titels → het platformlabel dat de app gebruikt
-const PLATFORM_ALIASES = {
-  'nintendo entertainment system': 'NES', famicom: 'NES',
-  'super nintendo': 'SNES', 'super famicom': 'SNES',
-  'game boy': 'GB', gameboy: 'GB', 'game boy color': 'GBC', 'game boy advance': 'GBA',
-  'nintendo 64': 'N64', gamecube: 'GC', 'nintendo gamecube': 'GC',
-  wiiware: 'Wii', 'nintendo ds': 'NDS', ds: 'NDS', 'nintendo 3ds': '3DS',
-  'nintendo switch': 'Switch',
-  playstation: 'PS1', 'playstation 1': 'PS1', psx: 'PS1', ps: 'PS1',
-  'playstation 2': 'PS2', 'playstation 3': 'PS3', 'playstation 4': 'PS4', 'playstation 5': 'PS5',
-  'playstation portable': 'PSP', 'pc engine': 'PCE', turbografx: 'PCE', 'turbografx-16': 'PCE',
-  'sega genesis': 'Genesis', 'mega drive': 'Genesis', 'sega mega drive': 'Genesis',
-};
 const BASE_PLATFORMS = ['NES', 'SNES', 'GB', 'GBC', 'GBA', 'N64', 'GC', 'Wii', 'Wii U', 'NDS', '3DS',
   'Switch', 'PS1', 'PS2', 'PS3', 'PS4', 'PS5', 'PSP', 'PS Vita', 'PCE', 'Genesis', 'Xbox', 'PC'];
 
@@ -159,22 +148,6 @@ function withTitleInfo(g, known) {
     platforms: uniq([...(g.platforms || []), ...info.platforms]),
     years: uniqYears([...(g.years || []), ...info.years]),
   };
-}
-
-// W13: alleen een waarschuwing, nooit samenvoegen of verwijderen.
-const duplicateKey = (value) => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-const duplicatePlatform = (value) => {
-  const key = duplicateKey(value);
-  return Object.hasOwn(PLATFORM_ALIASES, key) ? duplicateKey(PLATFORM_ALIASES[key]) : key;
-};
-
-export function possibleDuplicates(games, candidate) {
-  const title = duplicateKey(candidate.title);
-  const platforms = new Set((candidate.platforms || []).map(duplicatePlatform).filter(Boolean));
-  if (!title || !platforms.size) return [];
-  return alive(games).filter((game) =>
-    game.id !== candidate.id && duplicateKey(game.title) === title
-    && (game.platforms || []).some((p) => platforms.has(duplicatePlatform(p))));
 }
 
 export const app = {
@@ -301,7 +274,7 @@ export const app = {
       return;
     }
     const listEl = h('div', { class: 'gb-list' });
-    const chipsEl = h('div', { class: 'gb-chips', role: 'tablist', 'aria-label': 'Status' });
+    const chipsEl = h('div', { class: 'gb-chips', role: 'group', 'aria-label': 'Status' });
 
     // Uitklapmenu's met rechts het aantal games dat je bij die keuze ziet,
     // gerekend met de andere filters die al aan staan.
@@ -443,11 +416,24 @@ function enrichLine() {
 function renderChips(el, all, refresh) {
   const base = filterGames(all, { ...view, status: '' });
   const count = (s) => (s ? base.filter((g) => g.status === s).length : base.length);
-  el.replaceChildren(...[['', 'Alles'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])].map(([key, label]) =>
-    h('button', {
-      type: 'button', role: 'tab', class: 'gb-chip', 'aria-selected': String(view.status === key),
-      onClick: () => { view.status = key; refresh(); },
-    }, label, h('span', { class: 'gb-chip-n' }, String(count(key))))));
+  const choices = [['', 'Alles'], ...Object.entries(STATUS).map(([k, v]) => [k, v.label])];
+  // Status is een filter, geen tabpaneel. Behoud de knoppen bij filterupdates
+  // zodat toetsenbordfocus en de horizontale scrollpositie niet verdwijnen.
+  if (!el.children.length) {
+    for (const [key, label] of choices) {
+      el.append(h('button', {
+        type: 'button', class: 'gb-chip', 'aria-label': label,
+        onClick: () => { view.status = key; refresh(); },
+      }, label, h('span', { class: 'gb-chip-n', 'aria-hidden': 'true' })));
+    }
+  }
+  choices.forEach(([key, label], i) => {
+    const btn = el.children[i];
+    const n = count(key);
+    btn.setAttribute('aria-pressed', String(view.status === key));
+    btn.setAttribute('aria-label', `${label}: ${n}`);
+    btn.querySelector('.gb-chip-n').textContent = String(n);
+  });
 }
 
 function filterGames(list, f) {

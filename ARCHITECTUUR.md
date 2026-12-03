@@ -18,7 +18,8 @@ js/main.js              Opstarten
 js/app.js               De app: datamodel, migratie, samenvoegen, scherm Overzicht, filters
 js/seed.js              Startlijst voor een nieuwe kluis (uit Geerts notities)
 js/corrections.js       Eenmalige correcties op de startlijst (schema 5)
-js/platforms.js         Platformlabels: kleur en eigen icoontje per console
+js/platforms.js         Platformlabels: kleur, icoontjes en bestaande platformaliassen
+js/duplicates.js       W13-waarschuwing voor titel/platform, ook bij batchtoevoeging
 js/versions.js          Gekoppelde versies van dezelfde game (veld `links`, schema 4)
 js/split.js             Eén kaart met meerdere platforms splitsen (vanuit Controle)
 js/gameinfo.js          Informatie ophalen van Wikipedia en Wikidata

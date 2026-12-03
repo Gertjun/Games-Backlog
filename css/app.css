@@ -92,11 +92,12 @@ body { background-color: var(--bg); }
 }
 .gb-chips::-webkit-scrollbar { display: none; }
 .gb-chip {
-  flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  flex: none; min-height: var(--tap); padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
   font: inherit; font-size: 0.9rem; cursor: pointer;
 }
-.gb-chip[aria-selected="true"] { background: var(--brand-gradient); border-color: transparent; color: #fff; }
+.gb-chip[aria-pressed="true"] { background: var(--brand-gradient); border-color: transparent; color: #fff; }
+.gb-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .gb-chip-n { margin-left: 6px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 /* Filter, Weergave en Sorteren.
@@ -627,7 +628,7 @@ dialog.gb-detail::backdrop { background: rgb(0 0 0 / 0.5); }
 @media (min-width: 700px) and (hover: hover) {
   .gb-game:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); transform: translateY(-1px); }
   .gb-game + .gb-game:hover { border-top-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-  .gb-chip:hover:not([aria-selected="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .gb-chip:hover:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
   .gb-group-toggle:hover, .gb-collapse-all:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) {
