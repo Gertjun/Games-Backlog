@@ -38,7 +38,7 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
           const ctx = { data, screen: 'overview', go() {}, setBadge() {}, update() { throw Error('unexpected write'); } };
           const t0 = performance.now();
           const { app } = await import(base + 'js/app.js');
-          const { startEnrich, progress } = await import(base + 'js/enrich.js');
+          const { startEnrich, progress, onProgress } = await import(base + 'js/enrich.js');
           const importMs = performance.now() - t0;
           const render = () => { const t = performance.now(); app.render(root, ctx); root.getBoundingClientRect(); return performance.now() - t; };
           const firstRenderMs = render();
@@ -68,10 +68,19 @@ test('WP6.12: comparative render, filter and enrichment burden', async ({ page }
           window.fetch = async () => { requests++; return new Response(JSON.stringify({ query: { pages: [] } }), { headers: { 'Content-Type': 'application/json' } }); };
           const enrichData = { schema: 9, games: games.map(g => ({ ...g, title: 'Enrich fixture ' + g.id })), gameInfo: gameInfo.slice(12).map((r,i) => ({ ...r, query: 'Enrich fixture ' + games[i+12].id })) };
           try {
+            // Meet de worker vanaf het starten tot zijn eigen voltooiingsmelding,
+            // niet tot de eerstvolgende 10 ms-poll. De meting is bewust
+            // worker-only; de functionele UI/progress-regressies blijven apart.
             const start = performance.now();
-            startEnrich({ data: enrichData, update: async mutate => { writes++; mutate(enrichData); } }, 9);
-            const deadline = performance.now() + 10000;
-            while (progress.active && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+            await new Promise((resolve, reject) => {
+              let started = false;
+              const timeout = setTimeout(() => { onProgress(null); reject(new Error('Enrichment completion timeout')); }, 10000);
+              onProgress(() => {
+                if (progress.active) started = true;
+                if (started && !progress.active) { clearTimeout(timeout); onProgress(null); resolve(); }
+              });
+              startEnrich({ data: enrichData, update: async mutate => { writes++; mutate(enrichData); } }, 9);
+            });
             return { importMs, firstRenderMs, warmRenderMs, filterMs, matched, domNodes, fullNodes, collapsedRenderMs, collapsedNodes, expandMs, expandedMatched,
               enrichMs: performance.now() - start, requests, writes, enrichDone: progress.done, active: progress.active };
           } finally { window.fetch = originalFetch; }
