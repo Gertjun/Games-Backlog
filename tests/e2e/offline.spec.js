@@ -21,16 +21,26 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     await writeFile(join(dir, 'js', 'seed.js'), 'export const SEED = [];');
     let externalRequests = 0;
     await context.route(/^https?:\/\/(?!127\.0\.0\.1:4173\/)/, route => route.abort());
-    await context.route('https://en.wikipedia.org/w/api.php?**', async route => {
-      externalRequests++;
-      const p = new URL(route.request().url()).searchParams;
-      let json;
-      if (p.get('generator') === 'search') json = { query: { pages: [{ pageid: 12345, title, description: 'video game' }] } };
-      else if (p.get('prop') === 'revisions') json = { query: { pages: [{ revisions: [{ slots: { main: { content: '| MC = 83/100' } } }] }] } };
-      else if (p.get('prop') === 'extracts') json = { query: { pages: [{ extract: 'Synthetische online samenvatting.' }] } };
-      else return route.abort();
-      await route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } });
-    });
+    // WebKit en Chromium onderscheppen requests vanuit een gecontroleerde
+    // pagina niet identiek. Mock uitsluitend de externe API op fetch-niveau;
+    // de lokale bestanden, versleuteling, IndexedDB en SW blijven echt.
+    await page.exposeFunction('countSyntheticMetadataRequest', () => { externalRequests++; });
+    await page.addInitScript(({ title }) => {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        if (url.origin === location.origin) return nativeFetch(input, init);
+        await window.countSyntheticMetadataRequest();
+        if (!navigator.onLine || url.hostname !== 'en.wikipedia.org' || url.pathname !== '/w/api.php') throw new TypeError('Synthetic network unavailable');
+        const p = url.searchParams;
+        let json;
+        if (p.get('generator') === 'search') json = { query: { pages: [{ pageid: 12345, title, description: 'video game' }] } };
+        else if (p.get('prop') === 'revisions') json = { query: { pages: [{ revisions: [{ slots: { main: { content: '| MC = 83/100' } } }] }] } };
+        else if (p.get('prop') === 'extracts') json = { query: { pages: [{ extract: 'Synthetische online samenvatting.' }] } };
+        else throw new TypeError('Unexpected synthetic metadata request');
+        return new Response(JSON.stringify(json), { headers: { 'Content-Type': 'application/json' } });
+      };
+    }, { title });
     await page.addInitScript(() => localStorage.setItem('games-backlog:bio-offer-dismissed', '1'));
     await page.goto(root);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
@@ -59,6 +69,7 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
     await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    expect(await page.evaluate(async () => { try { await fetch('./uncached-offline-probe-' + Date.now(), { cache: 'no-store' }); return false; } catch { return true; } })).toBe(true);
     const unlock = page.locator('#form-unlock');
     await expect(unlock).toBeVisible();
     await unlock.locator('input[name="password"][type="password"]').fill(password);

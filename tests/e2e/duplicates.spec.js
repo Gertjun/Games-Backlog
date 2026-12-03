@@ -169,7 +169,7 @@ test('W13: gekoppelde versie mag bewust hetzelfde platform hebben', async ({ pag
 
 test('W13: Controle Series signaleert dubbele kandidaten binnen dezelfde batch', async ({ page }) => {
   await createEmptyVault(page, 'check');
-  await page.getByRole('button', { name: 'Controle', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Schermen', exact: true }).getByRole('button', { name: 'Controle 1', exact: true }).click();
   await page.getByRole('tab', { name: 'Series', exact: true }).click();
   await page.getByRole('button', { name: 'Series controleren', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Synthetisch testspel W13', exact: true }).check();

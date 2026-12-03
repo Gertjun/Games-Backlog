@@ -175,7 +175,7 @@ body { background-color: var(--bg); }
 }
 .gb-status::before {
   content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid var(--border); box-sizing: border-box;
+  border: 2px solid var(--muted); box-sizing: border-box;
   position: absolute; inset: 0; margin: auto; z-index: -1;
 }
 .gb-game[data-status="playing"] .gb-status { color: var(--warn); }

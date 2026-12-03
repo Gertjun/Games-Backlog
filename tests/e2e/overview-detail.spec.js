@@ -143,3 +143,50 @@ test('WP6.5/11: rustige en volledige weergaven, aantallen en apparaatvoorkeuren'
   await chooseView('Per platform', 'Per releasejaar');
   await expect(page.getByRole('button', { name: 'Geen jaar 0/3', exact: true })).toBeVisible();
 });
+
+test('W20: kernbediening bij 320 CSS-px, licht/donker en vergrote tekst', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await setup(page);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const data = await page.evaluate(() => {
+      const status = document.querySelector('.gb-status');
+      const surface = status.closest('.card');
+      const title = document.querySelector('.gb-title');
+      const count = document.querySelector('.gb-result-count');
+      const rgb = color => {
+        const m = color.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (!m) throw Error('Unsupported computed color: ' + color);
+        return m.slice(1).map(Number);
+      };
+      const lum = c => rgb(c).map(n => n / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+        .reduce((a, n, i) => a + n * [.2126,.7152,.0722][i], 0);
+      const ratio = (a,b) => { const x = [lum(a),lum(b)].sort((a,b)=>a-b); return (x[1]+.05)/(x[0]+.05); };
+      return { title: ratio(getComputedStyle(title).color, getComputedStyle(surface).backgroundColor),
+        count: ratio(getComputedStyle(count).color, getComputedStyle(document.body).backgroundColor),
+        statusBorder: ratio(getComputedStyle(status, '::before').borderTopColor, getComputedStyle(surface).backgroundColor) };
+    });
+    console.log('W20 CONTRAST ' + scheme + ' ' + JSON.stringify(data));
+    expect(data.title).toBeGreaterThanOrEqual(4.5);
+    expect(data.count).toBeGreaterThanOrEqual(4.5);
+    expect(data.statusBorder).toBeGreaterThanOrEqual(3);
+    const status = page.getByRole('button', { name: 'Testspel Alfa: Backlog. Tik voor Bezig', exact: true });
+    const box = await status.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await status.focus();
+    await expect(status).toBeFocused();
+    expect(await status.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none');
+    // 200% root text size is a text enlargement proxy, not native browser zoom.
+    await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+    const fab = page.getByRole('button', { name: 'Game toevoegen', exact: true });
+    await expect(fab).toBeVisible();
+    await fab.click();
+    const editor = page.getByRole('dialog', { name: 'Game toevoegen', exact: true });
+    await expect(editor.getByLabel('Titel', { exact: true })).toBeVisible();
+    await editor.getByRole('button', { name: 'Sluiten', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  }
+});
