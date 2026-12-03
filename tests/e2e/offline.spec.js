@@ -34,7 +34,7 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
   try {
     // De werkelijke seed wordt niet gekopieerd of ingelezen. Alleen statische
     // appbestanden; aparte SW-scope en verse browsercontext.
-    for (const name of ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'icons', 'js']) {
+    for (const name of ['index.html', 'manifest.webmanifest', 'core-manifest.json', 'pwa-core.lock.json', 'sw.js', 'css', 'icons', 'js']) {
       await cp(join(process.cwd(), name), join(dir, name), {
         recursive: true, filter: src => basename(src) !== 'seed.js',
       });
@@ -76,8 +76,11 @@ test('WP6.7: serviceworker herstart offline met bewaarde score en eigen notities
       }
     }, { browserName });
     await page.goto(fixture.url);
-    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    // A missing precache asset prevents installation; fail with a bounded assertion.
+    await expect.poll(() => page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      return Boolean(registration?.active && navigator.serviceWorker.controller);
+    }), { timeout: 20000, message: 'Serviceworker actief en pagina gecontroleerd na volledige precache' }).toBe(true);
     const cachedSeed = await page.evaluate(async () => (await (await caches.match(new URL('js/seed.js', location.href))).text()));
     expect(cachedSeed).toBe('export const SEED = [];');
     const setup = page.locator('#form-setup-new');
