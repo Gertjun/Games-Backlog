@@ -16,7 +16,7 @@ test('W13: waarschuwing annuleren of bewust aparte kaart toevoegen', async ({ pa
   await expect(page.locator('#screen-app')).toBeVisible();
 
   const title = 'Synthetisch testspel W13';
-  const status = page.getByRole('button', { name: title + ': Backlog. Tik voor Bezig', exact: true });
+  const status = page.getByRole('button', { name: title + ': Backlog. Tik voor Bezig', exact: true, includeHidden: true });
   const open = async (platform) => {
     await page.getByRole('button', { name: 'Game toevoegen', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Game toevoegen', exact: true });
