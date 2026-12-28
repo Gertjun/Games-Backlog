@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.36.1 – kandidaat (niet gepubliceerd)
+
+**Opgelost**
+- Je wachtwoord wijzigen terwijl de app nog iets opslaat, kan geen nieuwe gegevens meer laten verdwijnen. Vóór deze versie kon de app dan oudere gegevens bewaren en toch melden dat alles was opgeslagen.
+- Een opslag die al liep, kan het oude wachtwoord niet meer terugzetten.
+
+**Gewijzigd**
+- Vergrendel je de app of zet je een back-up terug tijdens een wachtwoordwijziging, dan stopt die wijziging met een melding en blijft je oude wachtwoord gelden (of dat van de back-up).
+- PWA-Core v1.6.1 in plaats van v1.6.0 (D15). Schema 9, opslagprefix, datapad, kluisformaat en passkeys blijven gelijk.
+
 ## 1.36.0 – ontwikkelkandidaat (niet gepubliceerd)
 
 - Core 1.6.0; schema 9 behouden, payloadvalidatie, privacy/thema/grafiek- en synchronisatieverbeteringen, uitgestelde detailrendering. WP6.10 uitgesteld (D2). D1 prestatiebeoordeling geaccepteerd.

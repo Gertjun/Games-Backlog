@@ -8,8 +8,8 @@ export const APP = {
 
   // Semver. Bij ELKE release ook VERSION in sw.js gelijk ophogen,
   // anders krijgen geïnstalleerde apps de update niet.
-  version: '1.36.0',
-  coreVersion: '1.6.0',
+  version: '1.36.1',
+  coreVersion: '1.6.1',
   syncDetails: true,
   validatePayload,
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "coreVersion": "1.6.0",
+  "coreVersion": "1.6.1",
   "releaseStatus": "released",
   "source": {
     "repository": "Gertjun/PWA-Core",
-    "ref": "feature/pwa-improvement-phase-2",
-    "commit": "9639c86e3e8edf694ed2763ddd1f2e20ebd05618"
+    "ref": "release/1.6",
+    "commit": "a89416eda6aa58b8f4d1f8ba483f1012a257589b"
   },
   "allowlist": [
     "css/base.css",
@@ -50,7 +50,7 @@
     "js/core/sync-factory.js": "22aa3919a80309bbe224771b9636cd6c09ebf1f279f125fadd768ad2f45a4765",
     "js/core/sync.js": "edc71b8447bc556a569cdf324673f36a4937c048bf83bdac8c77cf61526c76d4",
     "js/core/ui.js": "97f166fc6887d3fb2b6f1d46c84fbf21e92a04cc98216100cd167080608bb45f",
-    "js/core/vault-factory.js": "d65d0157444e826c144794d9e2cf5453cb2d341f9c2c9766673d9f0c8a5810c9",
+    "js/core/vault-factory.js": "9a64b89c210662a4cca05d85f073efe8c79fdbd68ac0ed7d7899fdfa7acb050e",
     "js/core/vault.js": "0b8c6c9a01dcfbc3fa90cbeda05e4ba2f30be94a08a878ee734dd96ac4f0dd1d"
   }
 }
