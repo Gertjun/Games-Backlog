@@ -42,7 +42,7 @@ pwa-core.lock.json      Vastgepinde PWA-Core-versie (tag, commit, SHA-256)
 
 ## Aansluiting op PWA-Core
 
-- De kern (`Gertjun/PWA-Core`) regelt kluis, versleuteling, synchronisatie, vergrendeling, Face ID/passkey, koppelen (ook via QR), navigatie, Instellingen en back-up. De app pint een vaste release in `pwa-core.lock.json` (ontwikkelkandidaat v1.6.0).
+- De kern (`Gertjun/PWA-Core`) regelt kluis, versleuteling, synchronisatie, vergrendeling, Face ID/passkey, koppelen (ook via QR), navigatie, Instellingen en back-up. De app pint een vaste release in `pwa-core.lock.json` (v1.6.1).
 - **Bestanden in `core-manifest.json` pas je hier niet aan** (`js/core/*` en `css/base.css`). Een fix daarin hoort in PWA-Core; daarna komt hij via een aparte PR met een nieuwe pin naar deze app (D12). `node tools/pin.mjs verify` controleert dat de bestanden exact gelijk zijn aan de pin.
 - De app levert één object `app` (in `js/app.js`) aan de schil (`js/core/shell.js`):
   - `screens`: Overzicht, Analyse en Controle (Instellingen voegt de kern zelf toe). De schil tekent de tabbalk onderin (iPhone), tabbladen onder de kopbalk (iPad rechtop) en de inklapbare zijbalk links (laptop, iPad liggend).
